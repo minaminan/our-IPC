@@ -133,12 +133,28 @@ namespace so3_quadrotor {
             const ros::Time callback_now=ros::Time::now();
             if(integration_time_.isZero())integration_time_=callback_now-ros::Duration(step);
             const double elapsed=(callback_now-integration_time_).toSec();
-            if(profile_mode_ && (elapsed<0 || elapsed>.10)) {
-                std_msgs::String fault;fault.data="PAUSED: simulation clock discontinuity";input_status_pub_.publish(fault);return;
+            int steps = 0;
+            if (profile_mode_) {
+                if (elapsed < 0 || elapsed > .10) {
+                    std_msgs::String fault; fault.data = "PAUSED: simulation clock discontinuity";
+                    input_status_pub_.publish(fault); return;
+                }
+                steps = std::max(0, int(std::floor(elapsed / step + 1e-6)));
+            } else {
+                // Non-profile mode (map_corridor / map_rc / map_random): catch up missed 1 ms
+                // substeps to keep 1.0x real-time physics and prevent integration_time_ from
+                // lagging behind ros::Time::now() (which previously injected unbounded delay
+                // into bodyrate commands when waiting/flying under RViz load).
+                if (elapsed < 0 || elapsed > .10) {
+                    integration_time_ = callback_now - ros::Duration(step);
+                    steps = 1;
+                } else {
+                    steps = std::min(100, std::max(0, int(std::floor(elapsed / step + 1e-6))));
+                }
             }
-            const int steps=profile_mode_?std::max(0,int(std::floor(elapsed/step+1e-6))):1;
             for(int substep=0;substep<steps;++substep) {
-                while(!commands_.empty() && commands_.front().at<=integration_time_) {
+                const ros::Time cmd_clock = profile_mode_ ? integration_time_ : callback_now;
+                while(!commands_.empty() && commands_.front().at<=cmd_clock) {
                     omega_cmd_=commands_.front().rate;thrust_cmd_=commands_.front().thrust;command_applied_=true;commands_.pop_front();
                 }
                 auto last_control = control_;

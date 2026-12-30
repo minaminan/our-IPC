@@ -1,6 +1,6 @@
 # Key Issues Encountered & Verified Solutions
 
-Consolidated engineering record of the 12 critical simulation and real-flight issues encountered during development of `our-IPC` (event-triggered SFC reuse + attitude feedback + CTBR + CF2.1 hardware stack) and their verified fixes.
+Consolidated engineering record of the 13 critical simulation and real-flight issues encountered during development of `our-IPC` (event-triggered SFC reuse + attitude feedback + CTBR + CF2.1 hardware stack) and their verified fixes.
 
 ---
 
@@ -132,3 +132,13 @@ Consolidated engineering record of the 12 critical simulation and real-flight is
 - **Solution**:
   - Added retry loop inside `checked_frontend_goal.py` waiting up to `max(--wait, 5.0)` seconds across transient blips.
   - Coupled `cf2_paper_flight.launch` defaults: `takeover_wait_timeout := 60`, `tracking_seconds := 40`, `airborne_seconds := 120` (`3 + 8 + 60 + 17 + 5 = 93 s` worst-case budget, `27 s` margin).
+
+---
+
+## 13. `so3_quadrotor` Non-Profile `integration_time_` Drift Causing Growing CTBR Delay & Flip
+- **Symptom**: In `map_corridor.launch` / `map_rc.launch` / `map_random.launch` (especially with RViz running), the drone hovered stably while waiting for a goal, then froze for `~0.5 s` after receiving a `3D Goal`, suddenly lurched with delayed angular rates, flipped upside down (`thrust` inverted), and plummeted (e.g. `z = -168 m`). Post-hover drift also appeared after `~12–15 s`.
+- **Root Cause**: `uav_sim/uav_simulator/so3_quadrotor/src/so3_quadrotor_nodelet.cpp` hardcoded `steps = 1` per 1000 Hz `ros::Timer` tick whenever `profile_mode_ == false` (no `model_profile` parameter). Under Linux scheduling + RViz + `pcl_render_node` load, dropped timer ticks caused `integration_time_` to fall monotonically behind `ros::Time::now()` (`~50 ms/s` drift, reaching `550 ms` lag after `11 s` idle). Meanwhile `bodyrate_callback` stamped incoming commands with `ros::Time::now() + command_delay_`, and `timer_callback` gated execution on `commands_.front().at <= integration_time_`, injecting an **unboundedly growing artificial control delay** into the CTBR bodyrate loop.
+- **Solution**:
+  - Kept `profile_mode_ == true` (CF2 simulation) behavior unchanged to preserve delay simulation and clock discontinuity fault checks.
+  - For `!profile_mode_`, caught up missed 1 ms substeps (`steps = std::min(100, std::max(0, int(std::floor(elapsed / step + 1e-6))))`, resyncing `integration_time_` if `elapsed < 0 || elapsed > 0.10`) and gated command consumption on `const ros::Time cmd_clock = profile_mode_ ? integration_time_ : callback_now;`.
+- **Result**: Eliminated the artificial growing CTBR delay and kept physics running at `1.0x` real-time even after long RViz idle waits or extended post-arrival hovers.

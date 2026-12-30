@@ -74,6 +74,21 @@ rosrun our_ipc_cf2_support analyze_cf2_g01.py /tmp/cf2_s3_g11
 
 常用覆盖参数：`thrust_scale:=1.0`、`cache_ttl:=0.5`、`force_period:=0.0`、`r_track:=0.05`、`hover_esti:=false`、`tube_conservative:=false`。
 
+### 速度调节（CF2 仿真默认较保守）
+
+冻结配置 [cf2_g01_sim.yaml](file:///home/nan/planning/IPC_ws/src/our-IPC/our_ipc_cf2_support/config/cf2_g01_sim.yaml) 的室内默认值是 `fsm/ref_dis=1`、`fsm/path_dis=0.03`、`mpc/step=0.1`，名义巡航速度仅 **`0.30 m/s`**（飞 `9 m` 约需 `42 s`）。如需加快仿真飞行速度，直接在命令行传 `cruise_speed`（会同步调整 `ref_dis`/`path_dis`/`sfc_box_xy` 及水平速度/加速度/jerk 上下界）：
+
+```bash
+# 推荐：名义 1.0 m/s（也可试 1.5 m/s）
+roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch \
+  scenario:=s3 group:=g11 cruise_speed:=1.0
+
+# 精细覆盖（显式参数优先级高于 cruise_speed）
+roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch \
+  scenario:=s3 group:=g11 path_dis:=0.07 vx_max:=0.8 vy_max:=0.8 \
+  ax_max:=1.0 ay_max:=1.0 ux_max:=2.0 uy_max:=2.0
+```
+
 ---
 
 ## 2. 模式二：通用走廊 / 林地 CTBR 闭环仿真（两终端）
@@ -97,6 +112,7 @@ roslaunch our_ipc our-ipc.launch
 ```
 
 - RViz 中用 **`3D Goal`** 工具点选目标即可飞行；
+- 名义巡航速度约为 `ref_dis × 0.5 m/s`（`our-ipc.launch` 默认 `ref_dis:=6` → `3.0 m/s`），可在启动时调整（如 `roslaunch our_ipc our-ipc.launch ref_dis:=8`）；
 - 若改用无头启动 `roslaunch our_ipc our-ipc_headless.launch run_tag:=corridor_test`，可在第 3 个终端发目标：
 
 ```bash

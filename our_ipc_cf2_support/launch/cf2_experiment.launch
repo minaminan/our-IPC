@@ -24,6 +24,19 @@
   <arg name="tube_conservative" default="false"/>
   <arg name="obs_dis"           default="2.0"/>
   <arg name="obs_v"             default="0.5"/>
+  <!-- Optional speed overrides (empty = keep frozen cf2_g01_sim.yaml defaults: 0.30 m/s) -->
+  <arg name="cruise_speed"      default="" doc="Convenience nominal speed in m/s (e.g. 1.0 or 1.5)"/>
+  <arg name="path_dis"          default=""/>
+  <arg name="ref_dis"           default=""/>
+  <arg name="vx_max"            default=""/>
+  <arg name="vy_max"            default=""/>
+  <arg name="vz_max"            default=""/>
+  <arg name="ax_max"            default=""/>
+  <arg name="ay_max"            default=""/>
+  <arg name="az_max"            default=""/>
+  <arg name="ux_max"            default=""/>
+  <arg name="uy_max"            default=""/>
+  <arg name="uz_max"            default=""/>
 
   <include file="$(find our_ipc_cf2_support)/launch/cf2_g01_forest.launch">
     <arg name="config"             value="$(arg planner_config)"/>
@@ -54,6 +67,75 @@
   <param name="/our_ipc_node/tube/monitor"        value="$(arg monitor)"/>
   <param name="/our_ipc_node/hover_esti"          value="$(arg hover_esti)"/>
   <param name="/our_ipc_node/tube/conservative"   value="$(arg tube_conservative)"/>
+
+  <!-- Optional cruise_speed convenience preset (explicit overrides below take precedence) -->
+  <param if="$(eval arg('cruise_speed') != '' and arg('ref_dis') == '')"
+         name="/our_ipc_node/fsm/ref_dis"
+         value="$(eval max(1, int(float(arg('cruise_speed')) / 0.5 + 0.999999)))" type="int"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('path_dis') == '')"
+         name="/our_ipc_node/fsm/path_dis"
+         value="$(eval float(arg('cruise_speed')) * 0.1 / max(1, int(float(arg('cruise_speed')) / 0.5 + 0.999999)))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '')"
+         name="/our_ipc_node/sfc_box_xy"
+         value="$(eval max(3.0, 2.0 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('vx_max') == '')"
+         name="/our_ipc_node/mpc/vx_max"
+         value="$(eval max(0.5, 1.3 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('vx_max') == '')"
+         name="/our_ipc_node/mpc/vx_min"
+         value="$(eval -max(0.5, 1.3 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('vy_max') == '')"
+         name="/our_ipc_node/mpc/vy_max"
+         value="$(eval max(0.5, 1.3 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('vy_max') == '')"
+         name="/our_ipc_node/mpc/vy_min"
+         value="$(eval -max(0.5, 1.3 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('ax_max') == '')"
+         name="/our_ipc_node/mpc/ax_max"
+         value="$(eval max(0.6, 1.5 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('ax_max') == '')"
+         name="/our_ipc_node/mpc/ax_min"
+         value="$(eval -max(0.6, 1.5 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('ay_max') == '')"
+         name="/our_ipc_node/mpc/ay_max"
+         value="$(eval max(0.6, 1.5 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('ay_max') == '')"
+         name="/our_ipc_node/mpc/ay_min"
+         value="$(eval -max(0.6, 1.5 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('ux_max') == '')"
+         name="/our_ipc_node/mpc/ux_max"
+         value="$(eval max(1.2, 3.0 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('ux_max') == '')"
+         name="/our_ipc_node/mpc/ux_min"
+         value="$(eval -max(1.2, 3.0 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('uy_max') == '')"
+         name="/our_ipc_node/mpc/uy_max"
+         value="$(eval max(1.2, 3.0 * float(arg('cruise_speed'))))" type="double"/>
+  <param if="$(eval arg('cruise_speed') != '' and arg('uy_max') == '')"
+         name="/our_ipc_node/mpc/uy_min"
+         value="$(eval -max(1.2, 3.0 * float(arg('cruise_speed'))))" type="double"/>
+
+  <!-- Explicit fine-grained speed & MPC bound overrides -->
+  <param if="$(eval arg('path_dis') != '')" name="/our_ipc_node/fsm/path_dis" value="$(arg path_dis)" type="double"/>
+  <param if="$(eval arg('ref_dis') != '')"  name="/our_ipc_node/fsm/ref_dis"  value="$(arg ref_dis)"  type="int"/>
+  <param if="$(eval arg('vx_max') != '')" name="/our_ipc_node/mpc/vx_max" value="$(arg vx_max)" type="double"/>
+  <param if="$(eval arg('vy_max') != '')" name="/our_ipc_node/mpc/vy_max" value="$(arg vy_max)" type="double"/>
+  <param if="$(eval arg('vz_max') != '')" name="/our_ipc_node/mpc/vz_max" value="$(arg vz_max)" type="double"/>
+  <param if="$(eval arg('ax_max') != '')" name="/our_ipc_node/mpc/ax_max" value="$(arg ax_max)" type="double"/>
+  <param if="$(eval arg('ay_max') != '')" name="/our_ipc_node/mpc/ay_max" value="$(arg ay_max)" type="double"/>
+  <param if="$(eval arg('az_max') != '')" name="/our_ipc_node/mpc/az_max" value="$(arg az_max)" type="double"/>
+  <param if="$(eval arg('ux_max') != '')" name="/our_ipc_node/mpc/ux_max" value="$(arg ux_max)" type="double"/>
+  <param if="$(eval arg('uy_max') != '')" name="/our_ipc_node/mpc/uy_max" value="$(arg uy_max)" type="double"/>
+  <param if="$(eval arg('uz_max') != '')" name="/our_ipc_node/mpc/uz_max" value="$(arg uz_max)" type="double"/>
+  <param if="$(eval arg('vx_max') != '')" name="/our_ipc_node/mpc/vx_min" value="$(eval -float(arg('vx_max')))" type="double"/>
+  <param if="$(eval arg('vy_max') != '')" name="/our_ipc_node/mpc/vy_min" value="$(eval -float(arg('vy_max')))" type="double"/>
+  <param if="$(eval arg('vz_max') != '')" name="/our_ipc_node/mpc/vz_min" value="$(eval -float(arg('vz_max')))" type="double"/>
+  <param if="$(eval arg('ax_max') != '')" name="/our_ipc_node/mpc/ax_min" value="$(eval -float(arg('ax_max')))" type="double"/>
+  <param if="$(eval arg('ay_max') != '')" name="/our_ipc_node/mpc/ay_min" value="$(eval -float(arg('ay_max')))" type="double"/>
+  <param if="$(eval arg('az_max') != '')" name="/our_ipc_node/mpc/az_min" value="$(eval -float(arg('az_max')))" type="double"/>
+  <param if="$(eval arg('ux_max') != '')" name="/our_ipc_node/mpc/ux_min" value="$(eval -float(arg('ux_max')))" type="double"/>
+  <param if="$(eval arg('uy_max') != '')" name="/our_ipc_node/mpc/uy_min" value="$(eval -float(arg('uy_max')))" type="double"/>
+  <param if="$(eval arg('uz_max') != '')" name="/our_ipc_node/mpc/uz_min" value="$(eval -float(arg('uz_max')))" type="double"/>
 
   <group if="$(eval arg('scenario') == 's5')">
     <include file="$(find our_ipc)/launch/fast_avoid.launch">

@@ -137,6 +137,9 @@ source /home/nan/planning/IPC_ws/devel/setup.bash
 # 带 RViz（场景 s1/s2/s3/s4w10/s4w12/s4w15/s5，组别 g00/g10/g01/g11/aba-abd）
 roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch scenario:=s3 group:=g11
 
+# 默认室内配置仅 0.30 m/s；想飞更快可加 cruise_speed:=1.0（或 1.5）
+roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch scenario:=s3 group:=g11 cruise_speed:=1.0
+
 # 无头运行并自动退出 + 保存结果
 roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch \
   scenario:=s3 group:=g11 use_rviz:=false exit_after_reached:=true output_dir:=/tmp/cf2_s3_g11
@@ -160,7 +163,7 @@ export ROS_MASTER_URI=http://localhost:11341
 roslaunch our_ipc our-ipc.launch
 ```
 
-在 RViz 中使用 `3D Goal` 工具点击目标点即可开始飞行。
+在 RViz 中使用 `3D Goal` 工具点击目标点即可开始飞行（默认 `ref_dis:=6` → 名义速度约 `3.0 m/s`，可通过 `ref_dis:=` 调节）。
 
 ### 3. 林地场景（CTBR 闭环 + RViz）
 
