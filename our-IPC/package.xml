@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>our_ipc</name>
+  <version>1.0.0</version>
+  <description>our-IPC: Integrated Planning and Control with SFC Reuse, Safety Tube, Attitude Feedback, and CTBR</description>
+  <maintainer email="2579538370@qq.com">minaminan</maintainer>
+
+  <license>MIT</license>
+
+  <buildtool_depend>catkin</buildtool_depend>
+  <depend>yaml-cpp</depend>
+  <build_depend>quadrotor_msgs</build_depend>
+  <exec_depend>quadrotor_msgs</exec_depend>
+
+  <export>
+  </export>
+</package>

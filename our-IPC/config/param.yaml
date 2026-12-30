@@ -1,0 +1,136 @@
+#----------------- our-IPC MPC param -----------------#
+simulation:    true
+perfect_simu:  false
+frequency:     100.0
+ctrl_delay:    0.0
+sfc_dis:       0.3
+
+#----------------- Experiment log -----------------#
+# log_dir 默认写到 $HOME/.ros/our_ipc_logs，可用 roslaunch 参数覆盖：
+#   log_dir:=/abs/path
+run_tag:            "run"
+# 机体角速度指令软限幅阈值（rad/s），用于事件标记
+rate_limit:         3.0
+# 跟踪误差超界阈值（m），用于 EV_TRACK_ERR 事件标记
+track_err_limit:    0.25
+
+thrust_limit:  0.4
+hover_esti:    false
+hover_perc:    0.7
+
+yaw_ctrl_flag: true
+yaw_gain:      0.5
+
+goal_x:        0.0
+goal_y:        0.0
+goal_z:        1.0
+
+astar:
+  resolution:  0.1
+  map_x_size:  20.0
+  map_y_size:  20.0
+  map_z_size:  3.0
+  expand_dyn:  0.5
+  expand_fix:  0.3
+
+fsm:
+  ref_dis:     6
+  path_dis:    0.05
+
+#----------------- SFC cache (事件触发安全走廊复用) -----------------#
+sfc_cache:
+  enabled:      true      # 默认开启安全走廊事件触发复用
+  ttl:          0.5       # [s] 缓存最大寿命
+  shrink:       0.0       # 已由 tube/* 分项求和接管（保留字段兼容参数覆盖）
+  margin:       0.15      # [m] 复用所需的最小安全裕度（离走廊边界）
+  map_check:    false     # 地图侵入检测开关（动态障碍场景建议置 true）
+  inflate:      0.15      # [m] 侵入深度阈值（点深入走廊超过该值才算侵入）
+  check_stride: 4         # 侵入检测点云采样步长
+
+#----------------- r_tube 安全管 -----------------#
+# r_tube = r_body + r_map + r_loc + r_delay + r_track
+# 几何收缩 D' = D + ||[A,B,C]|| * r_tube；enabled=false 时 r_tube=0
+tube:
+  enabled:      true      # 默认开启安全管收缩与在线监控
+  r_body:       0.10      # [m] 机体半径 + 控制裕度
+  r_map:        0.05      # [m] 地图分辨率/膨胀残差
+  r_loc:        0.0       # [m] 定位误差（仿真 0；实飞按动捕/里程计标定）
+  r_delay:      0.05      # [m] 链路延迟 × 最大速度
+  r_track:      0.05      # [m] 跟踪误差半径（>0 启用在线监控）
+  r_track_kv:   0.10      # [s] 监视阈值速度增益：thr = r_track + kv·|v|
+  monitor_n:    5         # 连续超界周期数 -> R_CTRL_ABNORMAL
+  monitor_ok_n: 15        # 异常后连续回界周期数 -> 解除
+  conservative: false     # 推力残差 -> 在线保守化开关
+
+#----------------- TrackingController (姿态反馈 + 执行保护) -----------------#
+tracking:
+  feedback:     true      # 默认开启姿态反馈（roll/pitch e_R + yaw 独立 P 回路）
+  protection:   true      # 默认开启四点执行保护
+  kR:           10.0      # roll/pitch 姿态反馈增益 (1/s)
+  kYaw:         10.0      # yaw 通道反馈增益 (1/s)
+  yaw_ref:      0.0       # yaw 期望（rad，世界系；0 = 对齐 x 轴）
+  rate_limit_xy: 3.0      # roll/pitch 角速度发布限幅 (rad/s)
+  rate_limit_z:  1.5      # yaw 角速度发布限幅 (rad/s)
+  thrust_min:   0.08      # 归一化推力下限
+  thrust_max:   0.9       # 归一化推力上限
+  acc_min:      0.5       # 加速度范数下界（保护①）
+  axis_sin_min: 0.1       # 横轴奇异阈值 |zB×xC|（保护②）
+
+#----------------- 推力模型在线估计 -----------------#
+thrust_est:
+  p0:           100.0     # 初始协方差 P
+  r_obs:        0.3       # 观测噪声 R
+  min_delay:    0.035     # [s] 样本最小年龄（避开链路延迟）
+  max_age:      1.0       # [s] 样本最大年龄（超龄丢弃）
+  hover_min:    0.1       # 悬停占比夹紧下限
+  hover_max:    0.8       # 悬停占比夹紧上限
+  # 推力残差 -> 在线保守化参数（tube/conservative=true 时生效）
+  res_win:      200       # 残差滑动窗（样本数，100Hz 下 2 s）
+  res_base:     1.0       # 正常工况残差参考值 |res| p95
+  res_ratio:    1.5       # 触发倍数：p95 > base*ratio -> 收缩扩充
+  res_gain:     0.2       # [m/(m/s²)] 超出量 -> 扩充增益
+  res_extra_max: 0.3      # [m] 扩充上限
+  coef_tol:     0.05      # 系数偏移容差（|thr2acc-coef0|/coef0）
+  coef_gain:    2.0       # [m] 扩充增益（每单位比例偏差）
+  coef_n:       100       # 连续超容差周期数（1 s）
+
+mpc:
+  horizon:            15
+  step:               0.1
+  strict_solver:      true
+  solver_tolerance:   1.0e-6
+  normalize_corridor: true
+
+  R_p:         1000.0
+  R_v:         0.0
+  R_a:         0.0
+  R_u:         0.0
+  R_u_con:     0.2
+  R_pN:        2000.0
+  R_vN:        1000.0
+  R_aN:        1000.0
+
+  D_x:         0.0
+  D_y:         0.0
+  D_z:         0.0
+
+  vx_min:     -10.0
+  vy_min:     -10.0
+  vz_min:     -10.0
+  vx_max:      10.0
+  vy_max:      10.0
+  vz_max:      10.0
+
+  ax_min:     -20.0
+  ay_min:     -20.0
+  az_min:     -10.0
+  ax_max:      20.0
+  ay_max:      20.0
+  az_max:      20.0
+
+  ux_min:     -50.0
+  uy_min:     -50.0
+  uz_min:     -50.0
+  ux_max:      50.0
+  uy_max:      50.0
+  uz_max:      50.0

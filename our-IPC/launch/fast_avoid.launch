@@ -1,0 +1,34 @@
+<launch>
+    <!-- 突发障碍测试节点（可自定义障碍出现距离、速度与位置） -->
+    <arg name="odom_topic" default="/lidar_slam/odom"/>
+    <arg name="map_topic" default="/map/cloud"/>
+    <arg name="publish_goal" default="true"/>
+    <arg name="metric_accel_check" default="true"/>
+    <arg name="obs_dis" default="2.0"/>
+    <arg name="obs_v"   default="10.0"/>
+    <arg name="obs_x"   default="7.0"/>
+    <arg name="obs_y"   default="0.0"/>
+    <arg name="obs_z"   default="2.0"/>
+    <node pkg="our_ipc" type="fast_avoid" name="fast_avoid" output="screen">
+        <param name="publish_goal" value="$(arg publish_goal)"/>
+        <param name="metric_accel_check" value="$(arg metric_accel_check)"/>
+        <param name="resolusion"   value="0.1"/>
+
+        <param name="obs_dis"      value="$(arg obs_dis)"/>
+        <param name="obs_v"        value="$(arg obs_v)"/>
+
+        <param name="obs_x"        value="$(arg obs_x)"/>
+        <param name="obs_y"        value="$(arg obs_y)"/>
+        <param name="obs_z"        value="$(arg obs_z)"/>
+
+        <param name="obs_l"        value="0.2"/>
+        <param name="obs_w"        value="0.2"/>
+        <param name="obs_h"        value="4.0"/>
+
+        <remap from="odom"         to="$(arg odom_topic)"/>
+        <remap from="goal"         to="/goal"/>
+        <remap from="local_pc"     to="/pcl_render_node/cloud"/>
+        <remap from="map"          to="$(arg map_topic)"/>
+        <remap from="obs"          to="/obs/cloud"/>
+    </node>
+</launch>

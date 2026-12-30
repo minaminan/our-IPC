@@ -1,0 +1,86 @@
+<launch>
+    <!--
+        突发障碍避障场景（配合 fast_avoid.launch 使用）。
+        默认启用：事件触发 SFC 缓存、地图侵入检测、安全管收缩与监控、姿态反馈与执行保护。
+
+        用法：
+          roslaunch our_ipc our-ipc_avoid.launch
+          roslaunch our_ipc fast_avoid.launch
+        注：目标 (10, 0, 1) 由 fast_avoid 启动时自动发布；参数文件为 param_avoid.yaml。
+    -->
+    <arg name="run_tag" default="run"/>
+    <arg name="log_dir" default=""/>
+    <arg name="sfc_cache_enabled" default="true"/>
+    <arg name="sfc_cache_ttl" default="0.5"/>
+    <arg name="sfc_cache_margin" default="0.15"/>
+    <arg name="sfc_cache_shrink" default="0.0"/>
+    <arg name="sfc_cache_map_check" default="true"/>
+    <arg name="sfc_cache_inflate" default="0.15"/>
+    <!-- TrackingController：姿态反馈 + 四点执行保护 -->
+    <arg name="tracking_feedback" default="true"/>
+    <arg name="tracking_protection" default="true"/>
+    <arg name="tracking_kR" default="10.0"/>
+    <arg name="tracking_kYaw" default="10.0"/>
+    <!-- r_tube 安全管：几何收缩与在线跟踪监控 -->
+    <arg name="tube_enabled" default="true"/>
+    <arg name="tube_r_body" default="0.10"/>
+    <arg name="tube_r_map" default="0.05"/>
+    <arg name="tube_r_loc" default="0.0"/>
+    <arg name="tube_r_delay" default="0.05"/>
+    <arg name="tube_r_track" default="0.05"/>
+    <arg name="tube_r_track_kv" default="0.10"/>
+    <arg name="tube_monitor" default="-1"/>
+    <arg name="tube_monitor_n" default="5"/>
+    <arg name="tube_monitor_ok_n" default="15"/>
+    <!-- fsm/ref_dis：预测参考步距（21×path_dis=0.42 m/步） -->
+    <arg name="ref_dis" default="21"/>
+    <arg name="use_rviz" default="true"/>
+
+    <node pkg="perfect_drone_sim" type="perfect_tracker" name="perfect_tracker" output="screen"/>
+
+    <node pkg="our_ipc" type="our_ipc_node" name="our_ipc_node" output="screen">
+        <!-- publish topic -->
+        <remap from="cmd"          to="/planning/pos_cmd"/>
+        <remap from="astar_path"   to="/astar/path"/>
+        <remap from="grid_map"     to="/astar/grid_map"/>
+        <remap from="sfc"          to="/mkr_arr"/>
+        <remap from="mpc_path"     to="/mpc/path"/>
+        <remap from="px4ctrl"      to="/mavros/setpoint_raw/attitude"/>
+        <remap from="goal_pub"     to="/mpc/goal"/>
+
+        <!-- subscribe topic -->
+        <remap from="local_pc"     to="/pcl_render_node/cloud"/>
+        <remap from="odom"         to="/lidar_slam/odom"/>
+        <remap from="imu"          to="/lidar_slam/imu"/>
+        <remap from="goal"         to="/goal"/>
+        <remap from="rc_in"        to="/mavros/rc/in"/>
+
+        <rosparam command="load" file="$(find our_ipc)/config/param_avoid.yaml"/>
+
+        <param name="run_tag" value="$(arg run_tag)"/>
+        <param if="$(eval log_dir != '')" name="log_dir" value="$(arg log_dir)"/>
+        <param name="fsm/ref_dis" value="$(arg ref_dis)"/>
+        <param name="sfc_cache/enabled" value="$(arg sfc_cache_enabled)"/>
+        <param name="sfc_cache/ttl" value="$(arg sfc_cache_ttl)"/>
+        <param name="sfc_cache/margin" value="$(arg sfc_cache_margin)"/>
+        <param name="sfc_cache/shrink" value="$(arg sfc_cache_shrink)"/>
+        <param name="sfc_cache/map_check" value="$(arg sfc_cache_map_check)"/>
+        <param name="sfc_cache/inflate" value="$(arg sfc_cache_inflate)"/>
+        <param name="tracking/feedback" value="$(arg tracking_feedback)"/>
+        <param name="tracking/protection" value="$(arg tracking_protection)"/>
+        <param name="tracking/kR" value="$(arg tracking_kR)"/>
+        <param name="tracking/kYaw" value="$(arg tracking_kYaw)"/>
+        <param name="tube/enabled" value="$(arg tube_enabled)"/>
+        <param name="tube/r_body" value="$(arg tube_r_body)"/>
+        <param name="tube/r_map" value="$(arg tube_r_map)"/>
+        <param name="tube/r_loc" value="$(arg tube_r_loc)"/>
+        <param name="tube/r_delay" value="$(arg tube_r_delay)"/>
+        <param name="tube/r_track" value="$(arg tube_r_track)"/>
+        <param name="tube/r_track_kv" value="$(arg tube_r_track_kv)"/>
+        <param name="tube/monitor" value="$(arg tube_monitor)"/>
+        <param name="tube/monitor_n" value="$(arg tube_monitor_n)"/>
+        <param name="tube/monitor_ok_n" value="$(arg tube_monitor_ok_n)"/>
+    </node>
+
+    <node if="$(arg use_rviz)" name="our_ipc_rviz" pkg="rviz" type="rviz" args="-d $(find our_ipc)/config/fast_obs.rviz"/>
+</launch>

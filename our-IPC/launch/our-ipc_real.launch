@@ -1,0 +1,27 @@
+<launch>
+    <!-- 实飞 MAVROS CTBR 接口启动文件 -->
+    <arg name="run_tag" default="real"/>
+    <arg name="log_dir" default=""/>
+
+    <node pkg="our_ipc" type="our_ipc_node" name="our_ipc_node" output="screen">
+        <!-- publish topic -->
+        <remap from="cmd"          to="/planning/pos_cmd"/>
+        <remap from="astar_path"   to="/astar/path"/>
+        <remap from="grid_map"     to="/astar/grid_map"/>
+        <remap from="sfc"          to="/mkr_arr"/>
+        <remap from="mpc_path"     to="/mpc/path"/>
+        <remap from="px4ctrl"      to="/mavros/setpoint_raw/attitude"/>
+        <remap from="goal_pub"     to="/mpc/goal"/>
+
+        <!-- subscribe topic -->
+        <remap from="local_pc"     to="/cloud_registered"/>
+        <remap from="odom"         to="/lidar_slam/imu_propagate"/>
+        <remap from="imu"          to="/mavros/imu/data"/>
+        <remap from="goal"         to="/goal"/>
+        <remap from="rc_in"        to="/mavros/rc/in"/>
+
+        <rosparam command="load" file="$(find our_ipc)/config/param_real.yaml"/>
+        <param name="run_tag" value="$(arg run_tag)"/>
+        <param if="$(eval log_dir != '')" name="log_dir" value="$(arg log_dir)"/>
+    </node>
+</launch>

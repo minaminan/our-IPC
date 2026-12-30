@@ -1,0 +1,94 @@
+<launch>
+    <!--
+        带 RViz 的 our-IPC 启动文件（可视化安全走廊/路径/点云）。
+        默认启用：事件触发 SFC 缓存、安全管收缩与监控、姿态反馈、执行保护与 CTBR 输出。
+
+        用法：
+          roslaunch our_ipc our-ipc.launch
+          roslaunch our_ipc our-ipc.launch run_tag:=corridor_test sfc_cache_enabled:=true
+    -->
+    <arg name="run_tag" default="run"/>
+    <arg name="log_dir" default=""/>
+    <arg name="sfc_cache_enabled" default="true"/>
+    <!-- fsm/ref_dis：预测参考步距（默认 6；名义速度=ref_dis×0.5 m/s） -->
+    <arg name="ref_dis" default="6"/>
+    <!-- A* 膨胀半径（m）；窄通道场景建议 0.25 -->
+    <arg name="astar_expand_dyn" default="0.5"/>
+    <arg name="sfc_cache_ttl" default="0.5"/>
+    <arg name="sfc_cache_force_period" default="0.0"/>
+    <arg name="sfc_cache_margin" default="0.15"/>
+    <arg name="sfc_cache_shrink" default="0.0"/>
+    <arg name="sfc_cache_map_check" default="false"/>
+    <arg name="sfc_cache_inflate" default="0.15"/>
+    <!-- TrackingController：姿态反馈 + 四点执行保护 -->
+    <arg name="tracking_feedback" default="true"/>
+    <arg name="tracking_protection" default="true"/>
+    <arg name="tracking_kR" default="10.0"/>
+    <arg name="tracking_kYaw" default="10.0"/>
+    <!-- r_tube 安全管：几何收缩与在线跟踪监控 -->
+    <arg name="tube_enabled" default="true"/>
+    <arg name="tube_r_body" default="0.10"/>
+    <arg name="tube_r_map" default="0.05"/>
+    <arg name="tube_r_loc" default="0.0"/>
+    <arg name="tube_r_delay" default="0.05"/>
+    <arg name="tube_r_track" default="0.05"/>
+    <arg name="tube_r_track_kv" default="0.10"/>
+    <arg name="tube_monitor" default="-1"/>
+    <arg name="tube_monitor_n" default="5"/>
+    <arg name="tube_monitor_ok_n" default="15"/>
+    <!-- 推力残差 -> 在线保守化开关（默认关闭） -->
+    <arg name="tube_conservative" default="false"/>
+    <!-- 推力模型在线辨识开关（仿真默认 false） -->
+    <arg name="hover_esti" default="false"/>
+    <arg name="use_rviz" default="true"/>
+
+    <node pkg="our_ipc" type="our_ipc_node" name="our_ipc_node" output="screen">
+        <!-- publish topic -->
+        <remap from="cmd"          to="/planning/pos_cmd"/>
+        <remap from="astar_path"   to="/astar/path"/>
+        <remap from="grid_map"     to="/astar/grid_map"/>
+        <remap from="sfc"          to="/mkr_arr"/>
+        <remap from="mpc_path"     to="/mpc/path"/>
+        <remap from="px4ctrl"      to="/mavros/setpoint_raw/attitude"/>
+        <remap from="goal_pub"     to="/mpc/goal"/>
+
+        <!-- subscribe topic -->
+        <remap from="local_pc"     to="/pcl_render_node/cloud"/>
+        <remap from="odom"         to="/lidar_slam/odom"/>
+        <remap from="imu"          to="/lidar_slam/imu"/>
+        <remap from="goal"         to="/goal"/>
+        <remap from="rc_in"        to="/mavros/rc/in"/>
+
+        <rosparam command="load" file="$(find our_ipc)/config/param.yaml"/>
+
+        <param name="run_tag" value="$(arg run_tag)"/>
+        <param if="$(eval log_dir != '')" name="log_dir" value="$(arg log_dir)"/>
+        <param name="hover_esti" value="$(arg hover_esti)"/>
+        <param name="fsm/ref_dis" value="$(arg ref_dis)"/>
+        <param name="astar/expand_dyn" value="$(arg astar_expand_dyn)"/>
+        <param name="sfc_cache/enabled" value="$(arg sfc_cache_enabled)"/>
+        <param name="sfc_cache/ttl" value="$(arg sfc_cache_ttl)"/>
+        <param name="sfc_cache/force_period" value="$(arg sfc_cache_force_period)"/>
+        <param name="sfc_cache/margin" value="$(arg sfc_cache_margin)"/>
+        <param name="sfc_cache/shrink" value="$(arg sfc_cache_shrink)"/>
+        <param name="sfc_cache/map_check" value="$(arg sfc_cache_map_check)"/>
+        <param name="sfc_cache/inflate" value="$(arg sfc_cache_inflate)"/>
+        <param name="tracking/feedback" value="$(arg tracking_feedback)"/>
+        <param name="tracking/protection" value="$(arg tracking_protection)"/>
+        <param name="tracking/kR" value="$(arg tracking_kR)"/>
+        <param name="tracking/kYaw" value="$(arg tracking_kYaw)"/>
+        <param name="tube/enabled" value="$(arg tube_enabled)"/>
+        <param name="tube/r_body" value="$(arg tube_r_body)"/>
+        <param name="tube/r_map" value="$(arg tube_r_map)"/>
+        <param name="tube/r_loc" value="$(arg tube_r_loc)"/>
+        <param name="tube/r_delay" value="$(arg tube_r_delay)"/>
+        <param name="tube/r_track" value="$(arg tube_r_track)"/>
+        <param name="tube/r_track_kv" value="$(arg tube_r_track_kv)"/>
+        <param name="tube/monitor" value="$(arg tube_monitor)"/>
+        <param name="tube/monitor_n" value="$(arg tube_monitor_n)"/>
+        <param name="tube/monitor_ok_n" value="$(arg tube_monitor_ok_n)"/>
+        <param name="tube/conservative" value="$(arg tube_conservative)"/>
+    </node>
+
+    <node if="$(arg use_rviz)" name="our_ipc_rviz" pkg="rviz" type="rviz" args="-d $(find our_ipc)/config/env.rviz"/>
+</launch>

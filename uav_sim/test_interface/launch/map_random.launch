@@ -1,0 +1,120 @@
+<launch>
+     <!-- 随机/手工地图场景，地图经 random_map_node 由
+          map_config 指定的 yaml 生成（空地图/森林/窄通道均为不同 yaml）。
+          用法：roslaunch test_interface map_random.launch map_config:=<绝对路径> -->
+     <arg name="map_size_x" value="20.0"/>
+     <arg name="map_size_y" value="20.0"/>
+     <arg name="map_size_z" value="5.0"/>
+
+     <arg name="init_x_" value="0.0"/>
+     <arg name="init_y_" value="0.0"/>
+     <arg name="init_z_" value="1.0"/>
+     <!-- CTBR rate 内环桥（默认开启，接收 our-IPC 的 AttitudeTarget） -->
+     <arg name="use_bodyrate" default="true"/>
+     <arg name="hover_thrust" default="0.7"/>
+     <arg name="rate_loop_gain" default="100.0"/>
+     <!-- 场景配置（S1-S4；默认用现有 rrt_corridor.yaml 模板结构） -->
+     <arg name="map_config" default="$(find map_generator)/config/rrt_corridor.yaml"/>
+     <arg name="render_threads" default="32"/>
+     <arg name="spawn_vehicle" default="true"/>
+
+
+     <!-- topic of your odometry such as VIO or LIO -->
+     <arg name="odom_topic" default="/lidar_slam/odom" />
+     <arg name="global_cloud_topic" default="/map_generator/global_cloud"></arg>
+     <arg name="frame_id" default="world"></arg>
+
+    <!-- 随机地图生成器（S1 空地图=num 0/fix 空；S2/S3 林地；S4 窄通道=fix 两排圆柱） -->
+    <node pkg="map_generator" name="random_map_node" type="random_map_node" output="screen">
+        <rosparam command="load" file="$(arg map_config)"/>
+        <remap from="/map_generator/global_cloud" to="$(arg global_cloud_topic)"/>
+        <param name="map/frame_id" value="$(arg frame_id)" type="string"></param>
+    </node>
+
+     <!-- use simulator -->
+     <node pkg="local_sensing_node" type="pcl_render_node" name="pcl_render_node">
+          <rosparam command="load" file="$(find local_sensing_node)/params/camera.yaml"/>
+          <param name="render_threads" value="$(arg render_threads)"/>
+
+          <remap from="~global_map" to="/map_generator/global_cloud"/>
+          <remap from="~odometry" to="$(arg odom_topic)"/>
+
+          <!-- VLP-32 -->
+         <param name="is_360lidar" value="1"/>
+         <param name="sensing_horizon"  value="30.0" />
+         <param name="sensing_rate"     value="10.0"/>
+         <param name="estimation_rate"  value="10.0"/>
+         <param name="polar_resolution" value="0.2"/>
+         <param name="yaw_fov" value="360.0"/>
+         <param name="vertical_fov" value="60.0"/>
+         <param name="min_raylength" value="0.3"/>
+         <param name="livox_linestep" value="1.4"/>
+         <param name="curvature_limit" value="100.0"/>
+         <param name="hash_cubesize" value="5.0"/>
+         <param name="use_avia_pattern" value="0"/>
+         <param name="use_vlp32_pattern" value="0"/>
+          <param name="use_minicf_pattern" value="1"/>
+
+          <param name="downsample_res" value="0.1"/>
+
+          <param name="dynobj_enable" value="0"/>
+          <param name="dynobject_size" value="0.8"/>
+          <param name="dynobject_num" value="10"/>
+          <param name="dyn_mode" value="0"/><!-- 0 for a=0, 1 for a=g, 2 for random walk -->
+          <param name="dyn_velocity" value="1.0"/>
+
+          <!-- collision parameter -->
+          <param name="collisioncheck_enable" value="0"/>
+          <param name="collision_range" value="0.3"/>
+
+          <param name="output_pcd" value="0"/>
+
+          <param name="map/x_size" value="$(arg map_size_x)"/>
+          <param name="map/y_size" value="$(arg map_size_y)"/>
+          <param name="map/z_size" value="$(arg map_size_z)"/>
+
+     </node>
+
+     <group if="$(arg spawn_vehicle)">
+     <node pkg="nodelet" type="nodelet" name="manager" args="manager" output="screen">
+          <param name="num_worker_threads" value="16"/>
+     </node>
+             <node pkg="nodelet" type="nodelet" name="so3_quadrotor" args="load so3_quadrotor/Nodelet manager" output="screen">
+                 <rosparam file="$(find test_interface)/config/so3_quadrotor.yaml"/>
+                 <param name="init_x" value="$(arg init_x_)" />
+                 <param name="init_y" value="$(arg init_y_)" />
+                 <param name="init_z" value="$(arg init_z_)" />
+                 <!-- CTBR rate 内环桥（true=接收 our-IPC 的 AttitudeTarget；false=so3_controller 闭环） -->
+                 <param name="use_bodyrate" value="$(arg use_bodyrate)"/>
+                 <param name="hover_thrust" value="$(arg hover_thrust)"/>
+                 <param name="rate_loop_gain" value="$(arg rate_loop_gain)"/>
+                 <remap from="~odom" to="/lidar_slam/odom"/>
+                 <remap from="~so3cmd" to="so3_cmd"/>
+                 <remap from="~bodyrate" to="/mavros/setpoint_raw/attitude"/>
+                 <remap from="~imu" to="/lidar_slam/imu"/>
+                 <remap from="~vis" to="vis"/>
+             </node>
+
+             <node pkg="nodelet" type="nodelet" name="so3_controller" args="load so3_controller/Nodelet manager" output="screen">
+                 <rosparam file="$(find test_interface)/config/so3_controller.yaml"/>
+                 <remap from="~odom" to="/lidar_slam/odom"/>
+                 <remap from="~so3cmd" to="so3_cmd"/>
+                 <remap from="~imu" to="/lidar_slam/imu"/>
+                 <remap from="~position_cmd" to="/planning/pos_cmd"/>
+             </node>
+
+
+             <node pkg="odom_visualization" name="odom_visualization" type="odom_visualization" output="screen">
+                 <remap from="~odom" to="/lidar_slam/odom"/>
+                 <param name="mesh_resource" value="package://odom_visualization/meshes/yunque-M.dae"/>
+                 <param name="tf45" value="true"/>
+                 <param name="color/a" value="1.0"/>
+                 <param name="color/r" value="1.0"/>
+                 <param name="color/g" value="1.0"/>
+                 <param name="color/b" value="1.0"/>
+                 <param name="covariance_scale" value="100.0"/>
+                 <param name="robot_scale" value="1.0"/>
+             </node>
+
+     </group>
+</launch>
