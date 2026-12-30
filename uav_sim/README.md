@@ -17,14 +17,16 @@
 
 ## 编译与运行
 
-在 catkin 工作空间根目录编译：
+在 catkin 工作空间根目录编译，并在新终端用绝对路径加载环境：
 
 ```bash
+cd /home/nan/planning/IPC_ws
+source /opt/ros/noetic/setup.bash
 catkin_make
-source devel/setup.bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
 ```
 
-常用仿真场景（默认启用 CTBR 角速度内环桥接）：
+常用仿真场景（默认启用 CTBR 角速度内环桥接；若 `11311` 端口被 Gazebo 等占用，先 `export ROS_MASTER_URI=http://localhost:11341`）：
 
 ```bash
 # 走廊场景
@@ -33,8 +35,11 @@ roslaunch test_interface map_corridor.launch use_bodyrate:=true
 # 林地场景
 roslaunch test_interface map_rc.launch use_bodyrate:=true
 
-# 随机/定制地图场景
-roslaunch test_interface map_random.launch map_config:=<path_to_yaml> use_bodyrate:=true
+# 随机/定制地图场景（内置地图示例）
+roslaunch test_interface map_random.launch \
+  map_config:=$(rospack find our_ipc_cf2_support)/config/maps/forest_dense_seed609.yaml use_bodyrate:=true
+# 或使用 map_generator 模板：
+# map_config:=$(rospack find map_generator)/config/rrt_corridor.yaml
 ```
 
-在 RViz 中使用 `3D Goal` / `G` 工具点击目标点即可指挥无人机飞行；与 `our-IPC` 规划控制节点联调的完整说明见仓库根目录 [README.md](../README.md) 与 [OUR_IPC_GUIDE.md](../OUR_IPC_GUIDE.md)。
+在 RViz 中使用 `3D Goal` / `G` 工具点击目标点即可指挥无人机飞行；与 `our-IPC` 规划控制节点联调的完整说明见 [docs/SIMULATION_GUIDE.md](../docs/SIMULATION_GUIDE.md)、[README.md](../README.md) 与 [OUR_IPC_GUIDE.md](../OUR_IPC_GUIDE.md)。

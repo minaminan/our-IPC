@@ -9,7 +9,8 @@
 
 详细技术原理、公式、参数调优说明、话题接口与日志格式见 [OUR_IPC_GUIDE.md](OUR_IPC_GUIDE.md)。
 
-实飞与标定文档：
+实飞、仿真与标定文档：
+- [docs/SIMULATION_GUIDE.md](docs/SIMULATION_GUIDE.md) — 仿真实验完整运行手册（CF2 动力学 / 走廊 / 林地 / 随机地图 / 突发障碍）
 - [docs/REAL_FLIGHT_GUIDE.md](docs/REAL_FLIGHT_GUIDE.md) — Crazyflie 2.1 + Nokov + Crazyswarm CTBR 实飞手册
 - [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md) — 姿态对齐 `C` 与悬停工作点 `hover_perc` 标定指南
 - [docs/KEY_ISSUES_AND_SOLUTIONS.md](docs/KEY_ISSUES_AND_SOLUTIONS.md) — 仿真与实飞关键问题及已验证解决方案汇总
@@ -67,7 +68,8 @@ our-IPC/
 │   ├── launch/                        # cf2_paper_flight / cf2_gate_interactive / cf2_ground_check / cf2_experiment 等
 │   ├── scripts/                       # env.sh、安全守护、标定、诊断、bag 分析及仿真辅助脚本
 │   └── test/                          # Python 单元测试（姿态对齐、守护、bridge 契约等）
-├── docs/                              # 实飞指南、标定指南与关键问题记录
+├── docs/                              # 仿真/实飞/标定指南与关键问题记录
+│   ├── SIMULATION_GUIDE.md
 │   ├── REAL_FLIGHT_GUIDE.md
 │   ├── CALIBRATION_GUIDE.md
 │   └── KEY_ISSUES_AND_SOLUTIONS.md
@@ -117,86 +119,126 @@ ctest --output-on-failure
 
 ## 四、快速运行
 
-### 1. 走廊场景（CTBR 闭环 + RViz）
+> **每个新终端先加载工作区环境**（路径若不在 `/home/nan/planning/IPC_ws`，请替换为你的工作区路径）：
+> ```bash
+> source /home/nan/planning/IPC_ws/devel/setup.bash
+> ```
+> 若本机默认 `11311` 端口已被 Gazebo 等程序占用（例如 `/use_sim_time=true` 且 `/clock` 无发布），仿真会卡住。此时在**每个仿真终端**额外执行：
+> ```bash
+> export ROS_MASTER_URI=http://localhost:11341
+> ```
+> 单命令启动也可直接加 `--port=11341`。完整参数说明与场景列表见 [docs/SIMULATION_GUIDE.md](docs/SIMULATION_GUIDE.md)。
+
+### 1. CF2 动力学闭环仿真（推荐，一条命令）
+
+```bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+
+# 带 RViz（场景 s1/s2/s3/s4w10/s4w12/s4w15/s5，组别 g00/g10/g01/g11/aba-abd）
+roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch scenario:=s3 group:=g11
+
+# 无头运行并自动退出 + 保存结果
+roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch \
+  scenario:=s3 group:=g11 use_rviz:=false exit_after_reached:=true output_dir:=/tmp/cf2_s3_g11
+```
+
+### 2. 走廊场景（CTBR 闭环 + RViz）
 
 终端 1（启动仿真器，默认 `use_bodyrate:=true`）：
 
 ```bash
-source devel/setup.bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+export ROS_MASTER_URI=http://localhost:11341
 roslaunch test_interface map_corridor.launch
 ```
 
 终端 2（启动 `our-IPC`）：
 
 ```bash
-source devel/setup.bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+export ROS_MASTER_URI=http://localhost:11341
 roslaunch our_ipc our-ipc.launch
 ```
 
 在 RViz 中使用 `3D Goal` 工具点击目标点即可开始飞行。
 
-### 2. 林地场景（CTBR 闭环 + RViz）
+### 3. 林地场景（CTBR 闭环 + RViz）
 
 终端 1：
 
 ```bash
-source devel/setup.bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+export ROS_MASTER_URI=http://localhost:11341
 roslaunch test_interface map_rc.launch
 ```
 
 终端 2：
 
 ```bash
-source devel/setup.bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+export ROS_MASTER_URI=http://localhost:11341
 roslaunch our_ipc our-ipc.launch
 ```
 
-### 3. 随机/定制地图场景
+### 4. 随机/定制地图场景（内置 6 张 YAML 地图）
+
+终端 1（也可换成 `open.yaml` / `forest_sparse_seed609.yaml` / `corridor_w10.yaml` 等）：
 
 ```bash
-roslaunch test_interface map_random.launch map_config:=/path/to/map.yaml
-roslaunch our_ipc our-ipc_headless.launch run_tag:=random_test
+source /home/nan/planning/IPC_ws/devel/setup.bash
+export ROS_MASTER_URI=http://localhost:11341
+roslaunch test_interface map_random.launch \
+  map_config:=$(rospack find our_ipc_cf2_support)/config/maps/forest_dense_seed609.yaml
 ```
 
-### 4. 突发障碍避障测试（默认开启地图侵入检测）
+终端 2（带 RViz 用 `our-ipc.launch`；无头用 `our-ipc_headless.launch`）：
+
+```bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+export ROS_MASTER_URI=http://localhost:11341
+roslaunch our_ipc our-ipc.launch
+# 或无头：roslaunch our_ipc our-ipc_headless.launch run_tag:=random_test
+```
+
+### 5. 突发障碍避障测试（默认开启地图侵入检测）
 
 终端 1：
 
 ```bash
-source devel/setup.bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+export ROS_MASTER_URI=http://localhost:11341
 roslaunch our_ipc our-ipc_avoid.launch
 ```
 
 终端 2（自动发布目标 `(10, 0, 1)` 并统计最小机-障距离）：
 
 ```bash
-source devel/setup.bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+export ROS_MASTER_URI=http://localhost:11341
 roslaunch our_ipc fast_avoid.launch
 ```
 
-### 5. 无 GUI 仿真、CF2 动力学仿真与实飞启动
+### 6. 无 GUI 仿真与实飞启动
 
 ```bash
 # 无头仿真（日志默认写入 ~/.ros/our_ipc_logs，可用 log_dir:= 覆盖）
+source /home/nan/planning/IPC_ws/devel/setup.bash
 roslaunch our_ipc our-ipc_headless.launch run_tag:=my_test log_dir:=/tmp/our_ipc_logs
-
-# CF2 动力学闭环仿真（场景 s1/s2/s3/s4w10/s4w12/s4w15/s5，组别 g00/g10/g01/g11）
-roslaunch our_ipc_cf2_support cf2_experiment.launch scenario:=s3 group:=g11 use_rviz:=false exit_after_reached:=true
 
 # 实飞 MAVROS CTBR 模式
 roslaunch our_ipc our-ipc_real.launch run_tag:=real_flight
 
-# CF2.1 + Nokov + Crazyswarm CTBR 实飞（先构建 runtime，详见 docs/REAL_FLIGHT_GUIDE.md）
-source $(rospack find our_ipc_cf2_support)/scripts/env.sh
+# CF2.1 + Nokov + Crazyswarm CTBR 实飞（先用绝对路径 source env.sh，详见 docs/REAL_FLIGHT_GUIDE.md）
+source /home/nan/planning/IPC_ws/src/our-IPC/our_ipc_cf2_support/scripts/env.sh
 bash $(rospack find our_ipc_cf2_support)/ctbr_runtime/build_ctbr_runtime.sh
-roslaunch our_ipc_cf2_support cf2_ground_check.launch                       # 拆桨地面预检
-roslaunch our_ipc_cf2_support cf2_paper_flight.launch arm:=true obstacles:=mocap  # 正式实飞
+roslaunch our_ipc_cf2_support cf2_ground_check.launch                              # 拆桨地面预检
+roslaunch our_ipc_cf2_support cf2_paper_flight.launch arm:=true obstacles:=mocap   # 正式实飞
 ```
 
 运行 Python 单元测试：
 
 ```bash
-source $(rospack find our_ipc_cf2_support)/scripts/env.sh
+source /home/nan/planning/IPC_ws/src/our-IPC/our_ipc_cf2_support/scripts/env.sh
 python3 -m unittest discover -s $(rospack find our_ipc_cf2_support)/test -v
 ```
 
