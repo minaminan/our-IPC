@@ -1,0 +1,92 @@
+<launch>
+  <!-- ==========================================================================
+       One-command validated CF2.1 CTBR real-flight entry (v20 parameters).
+
+         # Dry inspection (no ARM):
+         roslaunch our_ipc_cf2_support cf2_paper_flight.launch obstacles:=mocap
+
+         # Live flight (5 real Nokov-tracked boxes):
+         roslaunch our_ipc_cf2_support cf2_paper_flight.launch arm:=true obstacles:=mocap
+
+         # SFC cache ablation (baseline, cache off):
+         roslaunch our_ipc_cf2_support cf2_paper_flight.launch arm:=true obstacles:=mocap cache:=false
+
+       All planner/MPC/SFC defaults live in:
+         our_ipc_cf2_support/config/param_cf2_flight.yaml
+       ========================================================================== -->
+
+  <arg name="param"         default="$(find our_ipc_cf2_support)/config/param_cf2_flight.yaml"/>
+  <arg name="hover_perc"    default="0.3979"/>
+  <arg name="arm"           default="false" doc="true = ARM and enable live CTBR entry"/>
+  <arg name="record"        default="true"  doc="start gate_session.py (bag + params + metadata)"/>
+  <arg name="rviz"          default="true"/>
+  <arg name="goal_bridge"   default="true"/>
+  <arg name="session_label" default=""/>
+  <arg name="obstacles"     default="static" doc="none | static | mocap (use mocap for the 5 real boxes)"/>
+
+  <!-- F1 deadline guard (coupled with takeover_wait_timeout:=60):
+       Worst-case budget: takeoff 3s + prepare 8s + wait 60s + detour 17s + settle 5s = 93s.
+       airborne_seconds=120 gives 27s margin. -->
+  <arg name="tracking_seconds" default="40"/>
+  <arg name="airborne_seconds" default="120"/>
+
+  <!-- Validated flight geometry -->
+  <arg name="target_z"       default="0.60"/>
+  <arg name="fence_z_min"    default="0.60"/>
+  <arg name="fence_z_max"    default="2.00"/>
+  <arg name="max_vertical"   default="1.40"/>
+  <arg name="max_horizontal" default="4.6"/>
+  <arg name="fence_xy"       default="3.0"/>
+
+  <!-- Optional parameter overrides (empty = use param_cf2_flight.yaml) -->
+  <arg name="vx_max" default=""/> <arg name="vy_max" default=""/> <arg name="vz_max" default=""/>
+  <arg name="ax_max" default=""/> <arg name="ay_max" default=""/> <arg name="az_max" default=""/>
+  <arg name="ux_max" default=""/> <arg name="uy_max" default=""/> <arg name="uz_max" default=""/>
+  <arg name="expand_fix" default=""/> <arg name="expand_dyn" default=""/>
+  <arg name="path_dis" default=""/> <arg name="ref_dis" default=""/> <arg name="planar" default=""/>
+  <arg name="constraint_slack" default=""/>
+  <arg name="hold_radius" default=""/> <arg name="hold_timeout" default=""/> <arg name="settle_time" default=""/>
+  <arg name="max_hold_entries" default=""/>
+  <arg name="takeover_wait_timeout" default="60"/>
+  <arg name="cache" default="" doc="true/false to override sfc_cache/enabled; empty = use YAML"/>
+
+  <include file="$(find our_ipc_cf2_support)/launch/cf2_gate_interactive.launch">
+    <arg name="param"                 value="$(arg param)"/>
+    <arg name="hover_perc"            value="$(arg hover_perc)"/>
+    <arg name="arm"                   value="$(arg arm)"/>
+    <arg name="record"                value="$(arg record)"/>
+    <arg name="rviz"                  value="$(arg rviz)"/>
+    <arg name="goal_bridge"           value="$(arg goal_bridge)"/>
+    <arg name="session_label"         value="$(arg session_label)"/>
+    <arg name="obstacles"             value="$(arg obstacles)"/>
+    <arg name="tracking_seconds"      value="$(arg tracking_seconds)"/>
+    <arg name="airborne_seconds"      value="$(arg airborne_seconds)"/>
+    <arg name="target_z"              value="$(arg target_z)"/>
+    <arg name="fence_z_min"           value="$(arg fence_z_min)"/>
+    <arg name="fence_z_max"           value="$(arg fence_z_max)"/>
+    <arg name="max_vertical"          value="$(arg max_vertical)"/>
+    <arg name="max_horizontal"        value="$(arg max_horizontal)"/>
+    <arg name="fence_xy"              value="$(arg fence_xy)"/>
+    <arg name="vx_max"                value="$(arg vx_max)"/>
+    <arg name="vy_max"                value="$(arg vy_max)"/>
+    <arg name="vz_max"                value="$(arg vz_max)"/>
+    <arg name="ax_max"                value="$(arg ax_max)"/>
+    <arg name="ay_max"                value="$(arg ay_max)"/>
+    <arg name="az_max"                value="$(arg az_max)"/>
+    <arg name="ux_max"                value="$(arg ux_max)"/>
+    <arg name="uy_max"                value="$(arg uy_max)"/>
+    <arg name="uz_max"                value="$(arg uz_max)"/>
+    <arg name="expand_fix"            value="$(arg expand_fix)"/>
+    <arg name="expand_dyn"            value="$(arg expand_dyn)"/>
+    <arg name="path_dis"              value="$(arg path_dis)"/>
+    <arg name="ref_dis"               value="$(arg ref_dis)"/>
+    <arg name="planar"                value="$(arg planar)"/>
+    <arg name="constraint_slack"      value="$(arg constraint_slack)"/>
+    <arg name="hold_radius"           value="$(arg hold_radius)"/>
+    <arg name="hold_timeout"          value="$(arg hold_timeout)"/>
+    <arg name="settle_time"           value="$(arg settle_time)"/>
+    <arg name="max_hold_entries"      value="$(arg max_hold_entries)"/>
+    <arg name="takeover_wait_timeout" value="$(arg takeover_wait_timeout)"/>
+    <arg name="cache"                 value="$(arg cache)"/>
+  </include>
+</launch>

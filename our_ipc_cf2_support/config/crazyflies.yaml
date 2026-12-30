@@ -1,0 +1,9 @@
+# 本仓库自包含的 Crazyswarm 飞机清单（cf2，规范机）。
+# 由 crazyswarm_server.launch 加载；id 决定 radio 地址末字节 E7E7E7E7<id>
+# 与 Nokov 刚体名 / ROS 话题前缀 cf<id>，三者必须一致。
+# 来源：/home/nan/crazyswarm/ros_ws/src/crazyswarm/launch/crazyflies.yaml（保持同步）。
+crazyflies:
+- channel: 80
+  id: 2
+  initialPosition: [0.0, 0.0, 0.0]
+  type: medium

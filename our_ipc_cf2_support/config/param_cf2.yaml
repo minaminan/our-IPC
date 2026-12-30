@@ -1,0 +1,186 @@
+#----------------- MPC param (CF2.1 brushless + ego_crazyswarm_bridge, full_state) -----------------#
+simulation:    false     # 必须 false：启用 RC FSM；true 会一启动就强制 Command
+perfect_simu:  false     # ⚠ 保持 false：该开关会把 odom_v 清零（实飞要真实速度）
+# cmd_publish_predicted（2026-09-27 合并新增）：true = 发布 MPC 预测位置 p_optimal。
+#   实飞 bridge 靠它前进（等价于补丁 3.3 原固定行为；两种模式都保持 true）；仿真侧 false。
+cmd_publish_predicted: true
+frequency:     100.0
+# ctrl_delay：转发的 setpoint = MPC 从实测状态外推 ctrl_delay 秒的轨迹点（前视量）。
+# CF 链路 bridge 是 position 模式，把这个位置**原样**当位置指令发给飞机，
+# 所以它就是 ego 的 time_forward 等价物，必须给足前视：
+#   ctrl_delay=0.0（原值）只前视 1 个 MPC 步(0.1s)，dp = 0.1*v + 0.5*0.01*a。
+#   飞机一旦有下沉速度(vz=-0.07)，速度项(-0.007) 压过加速度项(+0.0035)，
+#   setpoint 落到实测位置**下方** → 命令继续下压 → 自我强化下沉（实测 0.07~0.10 m/s），
+#   同时水平前视只有 ~3.5 cm → CF 位置环几乎无误差 → 水平跟踪只有规划的 ~12%。
+# 取 0.4：dp = 0.4*v + 0.5*0.16*a，vz=-0.07 时 dp=+0.028 m（setpoint 在实测上方 → 命令爬升）。
+# 约束：Command 入口处 v≈0，前视量 ≈ 0.5*t^2*a_max = 0.5*0.16*0.7 = 0.056 m，
+#       必须小于 bridge 的 takeover_max_position_error: 0.10（否则接管被拒）。
+# ⚠ 2026-09-17 核实（planner.cpp:279 滚出循环 i<=）：实际圈数 = floor(ctrl_delay/0.1)+1
+#   ⇒ 有效前瞻是 0.1 s 阶梯、整除值多一步：set 0.4 → **0.5 s**；0.32/0.35 → 0.4；0.3 → 0.3。
+#   首飞 bag 实测最优对齐 lag≈0.30~0.32 ⇒ 想"贴计划"可单变量试 0.3；勿向上（bridge 0.40 熔断）。
+ctrl_delay:    0.4
+sfc_dis:       0.2
+# sfc_box_*：安全走廊（SFC）的边界盒，对应 planner.cpp 里 GenerateAPolytope 的 bd。
+#   x/y = 相对走廊起点 p1 的半边长；z_min/z_max = **绝对** z 上下限。
+# 作用范围：`local_pc_` 为空（周围没点云/障碍物在裁剪框外）时，这个盒**本身就是走廊**，
+#   所以它直接决定 RViz 里看到的走廊大小，也决定 MPC 那一拍的可行域
+#   （默认硬编码 ±10 m / z[-0.5,3]，在空场里等于几乎没有走廊约束）。
+# ⚠ 约束：x/y 半边长必须 > 种子线最大长度（≈ MPC_HORIZON × ref_dis × path_dis = 0.75 m），
+#   否则 emvp 的 "ah/bh not in BD" 检查失败 → 返回空走廊 → 那一拍没有走廊约束。
+#   小场地 + Crazyflie（机身 <0.3 m）取 2.0 m 已足够宽松；上调超过 5.0 m 就回到大场观感。
+sfc_box_xy:       2.0
+sfc_box_z_min:   -0.2
+sfc_box_z_max:    2.0
+thrust_limit:  0.8       # 仅限 px4ctrl 输出，CF 链路不使用
+hover_esti:    false     # 无 mavros IMU，关闭在线推力 RLS
+hover_perc:    0.3       # 仅影响 px4ctrl 输出与初始 odom_a_，对 CF 链路不敏感
+
+yaw_ctrl_flag: true
+yaw_gain:      0.6
+yaw_rate_max:  0.8       # yaw 指令限速 rad/s（配合 planner.h 的限速补丁）
+# cmd_pos_rate_max：发布出去的位置 setpoint 限速（补丁 3.12；2026-09-13 由 1.0 降到 0.6）。
+# CF 链路 bridge 是 position 模式，把 position 原样当位置指令；而它是 MPC 从实测状态
+# 外推 ctrl_delay(=0.4) 秒的轨迹点，换目标/重规划时前视向量方向突变，逐 tick 变化可达
+# 0.58 m（实测 max_jump=0.534 m），会触发 bridge 的 maximum_command_jump，而 bridge
+# 进 HOLDING 后不会回 TRACKING，1 s 后即自动降落。所以在源头限速：
+#   1.0 m/s -> 每个 10 ms tick 最多变 0.010 m；bridge 每 50 ms 取一次 -> <=0.05 m << 0.35
+# ⚠ 2026-09-13 实测：1.0 m/s 允许 setpoint 以 1 m/s 滑动，而 MPC 自己的 v_max 只有 0.45，
+#   于是 CF 位置环会以 0.67 m/s 追 setpoint（= 1.5×v_max），叠加惯性后冲出了围栏
+#   （x 到 3.94 > 3.8）。0.6 m/s 仍高于 MPC 的 0.46（不会在正常飞行中削顶），
+#   但把“追 setpoint”的最坏速度砍掉一半。
+# 0 表示不限速（不建议）。
+cmd_pos_rate_max: 0.6
+# ★ cmd_lead_brake（补丁十九）：position 模式「刹不住车」的前瞻封顶 / 负前瞻（秒）。
+#   机理：position 模式下 setpoint = 实测位置 + ctrl_delay 前瞻，只要飞机在动它就永远领先
+#   飞机 → 等于永远在命令“前进”，MPC 想刹车也刹不住（实测 2026-09-15：目标在后方时飞机
+#   以 ~0.45 m/s 滑过目标 2 m，一路滑到 x=3.89 越过围栏被 bridge 强制降落）。
+#   规则（连续量，没有开关状态）：沿速度方向的前瞻 along 不得超过
+#       along_max = 到目标沿程距离 d_along − |v|²/(2·brake_a_dec)
+#   目标在前方且还远 → 上限很大 → 正常巡航完全不受影响；
+#   快到目标 → 上限收窄 → 自动减速，不再冲过头（不再“滑过目标”）；
+#   目标在后方 → 上限为负 → setpoint 落到飞机后方 → 真刹车；
+#   负前瞻封底（= 后移量上限）= cmd_lead_brake·|v|，0.5 s 对应 0.45 m/s 时 0.22 m。
+#   只在 |v| > brake_v_enter（0.25 m/s）时生效：悬停时 v_hat 是噪声方向，而且 ctrl_delay
+#   前瞻里的“+½·ctrl_delay²·a”是防下沉偏置，不能被动到。0 = 关闭本功能。
+#   注：bridge 切到 full_state 模式时本功能自动停用（速度前馈已存在，不需要前瞻修正）。
+cmd_lead_brake: 0.5
+brake_v_enter: 0.25
+# brake_a_dec：估算刹车能力用的减速度 (m/s²)，略大于 MPC 的 a_max=0.7；
+#   取小 → 高估刹车距离 → 更早开始收窄/刹车（更保守）。
+brake_a_dec: 0.8
+# brake_goal_behind_min：目标必须“真在速度后方”多少米才算需要刹车（防接管瞬间高度抖动
+#   误触发：实测台架入场时 z 误差 8 cm 引起 |v|=0.38 m/s，而目标=悬停锚点就在脚下）。
+brake_goal_behind_min: 0.15
+# ★ cmd_lead_brake_full_state（2026-09-28 撞边事故修复）：前瞻封顶在 full_state 下也生效。
+#   原实现 full_state 自动停用（假设速度前馈足够刹车）——实飞证伪：高速越点后
+#   「指令点恒领先 + 速度前馈半刹」形成自持巡航平衡（0.55 m/s 滑行 3.3 s 撞场地边缘）。
+#   true = 照常封顶，并在真刹车段把 v/a 的沿程分量清零（位置说刹、速度不许继续巡航）。
+cmd_lead_brake_full_state: true
+# ★ cmd_vel_rate_max / cmd_acc_rate_max（补丁二十）：velocity / acceleration 字段的
+#   连续性限速（m/s²、m/s³）。
+#   为什么需要：position 模式下 CF 会丢掉这两个字段（bridge 只发 Position，固件解码前又
+#   memset），所以它们怎么跳都无所谓；**full_state 下它们会被直接执行** —— 而 MPC 每拍
+#   重解会让 v(t+ctrl_delay) 跟着跳。实测（2026-09-16 隔离台架，11 万拍量级样本）：
+#     |Δv| p99 = 0.05 m/s/拍（≈5 m/s²）、max = 0.34 m/s/拍（≈34 m/s²）
+#     |Δa| max = 0.72 m/s²/拍（≈72 m/s³），7.7% 的拍超过 2×a_max
+#   而 bridge 只查 |v|≤0.85 / |a|≤1.30 的**绝对上限**，不查 jerk/连续性 → 必须在源头限。
+#   取值依据：
+#     cmd_vel_rate_max = 1.4 = 2×a_max(0.7) —— 规划自身的加减速 ≤0.7 m/s² **不会被削顶**
+#       （即刹车能力不变、掉头不被拖慢），只有“重解跳变”被削；
+#     cmd_acc_rate_max = 5.0 ≈ 实测 p99（72 m/s³ 的尖尖会被摊到 ~0.15 s）。
+#   冻结 / HOLD 分支传 smooth_cmd=false：那时要的就是立刻发 0（CF 立即停），不要斜坡。
+#   0 = 关闭对应轴（position 模式下可以两者都设 0；full_state 下不建议关）。
+cmd_vel_rate_max: 1.4
+cmd_acc_rate_max: 5.0
+# mpc_fail_hold_ticks：MPC 连续无解（QP Primal Infeasible）多少拍后转入“位置保持直通”。
+#   原逻辑是回放上一拍解的下一个 u（开环）→ 无人机不刹车、不朝走廊收敛，会沿旧解飞走
+#   （实测：点第二个目标后飘走、飞出走廊，且 pos 打印一直不变）。改为位置保持后，
+#   位置指令 = 当前实测位置、v/a = 0，完全不经过 QP，position 模式下 CF 会就地刹停；
+#   同时清空路径，让下一拍走悬停分支重建走廊。20 拍 = 0.2 s，避开单拍偶发不可行。
+#   <=0 关闭（回到原“回放开环旧解”行为，不建议）。
+mpc_fail_hold_ticks: 20
+# goal_reach_dis：到点判定半径。无人机进入路径末点（= 目标）该半径内时，显式清空路径、
+#   转入"就地悬停"（参考点固定为 goal_p_，每拍以实测位置重建走廊），并在日志打印
+#   `goal reached ... -> HOLD at goal`。原先只靠"参考点=末点"隐式悬停，到点后若判定/状态
+#   有偏差就会继续朝参考推进（实测：到最后一个目标后不悬停、继续飞撞墙）。
+#   取 0.2 m：正常跟踪误差只有几厘米，同时远大于动捕噪声。
+goal_reach_dis: 0.2
+# goal_reach_speed（2026-09-28 撞边事故修复）：到点判定速度门限 (m/s)。|v| 高于门限时
+#   即使进入 goal_reach_dis 半径也不清路径/不转悬停（继续朝目标减速），避免「高速到点」
+#   直接切进悬停分支（到点清路径时刹车距离已不足）。0 = 关闭（不带此键 = 0）。
+goal_reach_speed: 0.3
+# odom 合理性闸门（补丁 3.15）：动捕丢/误匹配时位置会成米级跳变，IPC 照抄就会去“追幻影”
+#   → 表现为飞机自己飘/不受控制。单帧位移 > jump_min 且隐含速度 > speed_max 的帧整帧丢弃，
+#   并就地保持（HOLD）在上一帧好值。position 模式飞机实际到不了 1 m/s，正常单帧位移仅 4.5 mm，
+#   所以 1.0 / 0.02 不会误触发。若以后调高到 >1 m/s 飞行，把 speed_max 提到实际峰值的 1.5 倍。
+odom_glitch_enable: true      # 跳变闸门（仿真默认关；实飞开）
+odom_glitch_speed_max: 1.0
+odom_glitch_jump_min: 0.02
+# anchor_z_min（补丁 3.18）：MPC 无解 HOLD / odom 跳变 HOLD / bridge 冻结时的锚点最低高度 (m)。
+#   实测降落时 HOLD 锚点落到 z=0.03，已在 bridge 围栏下限 0.20 以下 —— IPC 会主动把点带到
+#   围栏以下。钳到 0.25 后 IPC 永远不会主动往地面以下带。
+anchor_z_min: 0.25
+
+goal_x:        0.0       # 进入 Command 后会被补丁覆盖为当前位置
+goal_y:        0.0
+goal_z:        0.5
+
+astar:
+  resolution:  0.15
+  map_x_size:  8.0       # A* 地图以飞机为中心 ±4 m，障碍需在 ±3.5 m 内可见
+  map_y_size:  8.0
+  map_z_size:  2.0       # 目标 z 钳位上限 = map_z_size-0.5 = 1.5 m（可飞 0.5~1.5；2026-09-21 由 1.5 上调）
+  expand_dyn:  0.25
+  expand_fix:  0.25       # 与 ego 实飞验证过的 0.30 膨胀一致
+
+fsm:
+  ref_dis:     1          # 每 MPC 拍参考点前进的 path 点数
+  # ⚠ 走廊/参考的推进速度 = ref_dis × path_dis / step，必须 < v_max(0.45)，否则绕障后
+  #   "远段长走廊"在当前状态下不可达 → QP 持续 Primal Infeasible（无人机转为跑旧解飞走）。
+  #   原 path_dis 0.05 → 1×0.05/0.1 = 0.50 m/s > 0.45（超 11%，临界不可达）。
+  #   改 0.04 → 0.40 m/s，留 11% 余量。（ref_dis 5 是为 v_max=10 调的，低速下更不可达）
+  path_dis:    0.04
+
+mpc:
+  horizon:     15
+  step:        0.1
+  # constraint_slack：v/a 硬约束的缩放余量（>1 给可行集留体积）。
+  #   状态被 StatusSaturation 夹到限幅上，当 “v 正好=v_max 且 a 正好=±a_max”
+  #   （CF 位置环急转弯时就会）时，第一步可行集退化成零测度的棱/角
+  #   （实测只剩 u_0x=-14.0 一个点）→ OSQP 直接报 Primal Infeasible 刷屏 → 飞机跑旧解。
+  #   1.03 即可让可行集重新有体积。⚠ 欧氏安全边界：1.03×0.7×√3 = 1.25 < bridge 1.30 ✓
+  constraint_slack: 1.03
+
+  R_p:         1000.0
+  R_v:         0.0
+  R_a:         0.0
+  R_u:         0.0
+  R_u_con:     0.2
+  R_pN:        2000.0
+  R_vN:        200.0
+  R_aN:        200.0
+
+  D_x:         0.0
+  D_y:         0.0
+  D_z:         0.0
+
+  vx_min:     -0.45
+  vy_min:     -0.45
+  vz_min:     -0.35
+  vx_max:      0.45
+  vy_max:      0.45
+  vz_max:      0.35
+
+  ax_min:     -0.7
+  ay_min:     -0.7
+  az_min:     -0.7
+  ax_max:      0.7
+  ay_max:      0.7
+  az_max:      0.7
+
+  ux_min:     -100.0
+  uy_min:     -100.0
+  uz_min:     -100.0
+  ux_max:      100.0
+  uy_max:      100.0
+  uz_max:      100.0

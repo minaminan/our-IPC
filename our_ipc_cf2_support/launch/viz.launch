@@ -1,0 +1,29 @@
+<launch>
+  <!-- Geofence marker + drone mesh visualization + optional RViz -->
+  <arg name="config"        default="$(find our_ipc_cf2_support)/config/cf2_bridge_live.yaml"/>
+  <arg name="rviz"          default="true"/>
+  <arg name="rviz_config"   default="$(find our_ipc)/config/our_ipc_cf2.rviz"/>
+  <arg name="mesh_viz"      default="true"/>
+  <arg name="mesh_resource" default="package://odom_visualization/meshes/f250.dae"/>
+  <arg name="mesh_scale"    default="0.3"/>
+
+  <node pkg="our_ipc_cf2_support" type="geofence_marker.py" name="our_ipc_geofence_marker" output="screen">
+    <param name="config" value="$(arg config)"/>
+  </node>
+
+  <!-- tf45 must stay false: Crazyswarm is the sole authority for world -> cf2 TF. -->
+  <node if="$(arg mesh_viz)" pkg="odom_visualization" type="odom_visualization"
+        name="odom_visualization" output="screen">
+    <remap from="~odom" to="/mocap/odom"/>
+    <param name="mesh_resource"       value="$(arg mesh_resource)"/>
+    <param name="robot_scale"         value="$(arg mesh_scale)"/>
+    <param name="frame_id"            value="world"/>
+    <param name="tf45"                value="false"/>
+    <param name="cross_config"        value="false"/>
+    <param name="covariance_position" value="false"/>
+    <param name="covariance_velocity" value="false"/>
+  </node>
+
+  <node if="$(arg rviz)" pkg="rviz" type="rviz" name="our_ipc_rviz" output="screen"
+        args="-d $(arg rviz_config)"/>
+</launch>

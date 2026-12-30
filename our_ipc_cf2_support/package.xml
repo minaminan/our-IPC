@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>our_ipc_cf2_support</name>
+  <version>1.0.0</version>
+  <description>Self-contained Crazyflie 2.1 + Crazyswarm + Nokov CTBR real-flight and simulation support for our-IPC.</description>
+  <maintainer email="2579538370@qq.com">minaminan</maintainer>
+  <license>MIT</license>
+  <buildtool_depend>catkin</buildtool_depend>
+  <depend>rospy</depend>
+  <depend>mavros_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>quadrotor_msgs</depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
+  <exec_depend>crazyswarm</exec_depend>
+  <exec_depend>our_ipc</exec_depend>
+  <exec_depend>rosbag</exec_depend>
+  <exec_depend>rosbash</exec_depend>
+  <exec_depend>roslaunch</exec_depend>
+  <exec_depend>rviz</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>test_interface</exec_depend>
+  <exec_depend>so3_quadrotor</exec_depend>
+  <exec_depend>map_generator</exec_depend>
+  <exec_depend>local_sensing_node</exec_depend>
+  <exec_depend>python3-rospkg</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>python3-matplotlib</exec_depend>
+</package>

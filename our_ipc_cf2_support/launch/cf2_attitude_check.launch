@@ -1,0 +1,22 @@
+<launch>
+  <!-- Prop-off, DISARMED read-only sensor check for attitude alignment and world tilt.
+       Reboot the CF first. No planner, bridge, deadman, takeoff, or ARM is started. -->
+  <arg name="server_motion_capture_type" default="nokov"/>
+  <include file="$(find our_ipc_cf2_support)/launch/nokov_odom.launch"/>
+  <include file="$(find our_ipc_cf2_support)/launch/cf2_server.launch">
+    <arg name="motion_capture_type"   value="$(arg server_motion_capture_type)"/>
+    <arg name="stabilizer_controller" value="1"/>
+    <arg name="stab_mode_roll"        value="0"/>
+    <arg name="stab_mode_pitch"       value="0"/>
+    <arg name="stab_mode_yaw"         value="0"/>
+    <arg name="bodyrate_diagnostics"  value="true"/>
+    <arg name="arm_on_start"          value="false"/>
+    <arg name="entry_live"            value="false"/>
+  </include>
+  <rosparam ns="crazyswarm_server">
+    genericLogTopics: ["rate_diag", "attitude_diag", "supervisor", "imu_diag"]
+    genericLogTopicFrequencies: [100, 100, 200, 100]
+    genericLogTopic_supervisor_Variables: ["supervisor.info"]
+    genericLogTopic_imu_diag_Variables: ["acc.x", "acc.y", "acc.z"]
+  </rosparam>
+</launch>

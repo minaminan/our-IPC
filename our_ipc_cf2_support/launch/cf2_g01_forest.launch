@@ -1,0 +1,86 @@
+<launch>
+  <!-- CF2 dynamics simulation: our_ipc_node CTBR planning + so3_quadrotor plant -->
+  <arg name="config"             default="$(find our_ipc_cf2_support)/config/cf2_g01_sim.yaml"/>
+  <arg name="model_config"       default="$(find our_ipc_cf2_support)/config/cf2_sim_model.yaml"/>
+  <arg name="use_map_renderer"   default="true"/>
+  <arg name="planner_enabled"    default="true"/>
+  <arg name="thrust_scale"       default="1.0"/>
+  <arg name="map_config"         default="$(find our_ipc_cf2_support)/config/maps/forest_dense_seed609.yaml"/>
+  <arg name="use_rviz"           default="true"/>
+  <arg name="exit_after_reached" default="false"/>
+  <arg name="auto_goal"          default="true"/>
+  <arg name="goal_x"             default="0.0"/>
+  <arg name="goal_y"             default="9.0"/>
+  <arg name="goal_z"             default="1.0"/>
+  <arg name="output_dir"         default=""/>
+  <arg name="visual_scale"       default="2.0"/>
+
+  <include if="$(arg use_map_renderer)" file="$(find test_interface)/launch/map_random.launch">
+    <arg name="map_config"     value="$(arg map_config)"/>
+    <arg name="spawn_vehicle"  value="false"/>
+    <arg name="render_threads" value="4"/>
+    <arg name="odom_topic"     value="/cf2_g01/truth_odom"/>
+  </include>
+
+  <node pkg="nodelet" type="nodelet" name="cf2_g01_plant" args="standalone so3_quadrotor/Nodelet" output="screen">
+    <param name="model_profile"      value="$(arg model_config)"/>
+    <param name="g"                  value="9.81"/>
+    <param name="thrust_scale"       value="$(arg thrust_scale)"/>
+    <param name="simulation_rate"    value="1000"/>
+    <param name="odom_rate"          value="400"/>
+    <param name="init_x"             value="0.0"/>
+    <param name="init_y"             value="0.0"/>
+    <param name="init_z"             value="1.0"/>
+    <param name="init_yaw"           value="0.0"/>
+    <param name="use_bodyrate"       value="true"/>
+    <param name="bodyrate_timeout_s" value="0.15"/>
+    <param name="body_frame"         value="cf2_g01_body"/>
+    <param name="visual_scale"       value="$(arg visual_scale)"/>
+    <remap from="~bodyrate"        to="/cf2_g01/cmd_bodyrate"/>
+    <remap from="~odom"            to="/cf2_g01/odom"/>
+    <remap from="~truth_odom"      to="/cf2_g01/truth_odom"/>
+    <remap from="~imu"             to="/cf2_g01/imu"/>
+    <remap from="~vis"             to="/cf2_g01/vehicle"/>
+    <remap from="~bodyrate_status" to="/cf2_g01/plant_status"/>
+  </node>
+
+  <node if="$(arg planner_enabled)" pkg="our_ipc_cf2_support" type="cf2_g01_session.py"
+        name="cf2_g01_session" output="screen" required="$(arg exit_after_reached)">
+    <param name="exit_after_reached" value="$(arg exit_after_reached)"/>
+    <param name="config"             value="$(arg config)"/>
+    <param name="auto_goal"          value="$(arg auto_goal)"/>
+    <param name="goal_x"             value="$(arg goal_x)"/>
+    <param name="goal_y"             value="$(arg goal_y)"/>
+    <param name="goal_z"             value="$(arg goal_z)"/>
+    <param name="output_dir"         value="$(arg output_dir)"/>
+  </node>
+
+  <node if="$(arg planner_enabled)" pkg="our_ipc" type="our_ipc_node"
+        name="our_ipc_node" output="screen" required="true">
+    <rosparam file="$(find our_ipc)/config/param.yaml"/>
+    <rosparam file="$(arg config)"/>
+    <rosparam file="$(arg model_config)"/>
+    <param name="simulation" value="true"/>
+    <param name="bodyrate/reference_outer_loop" value="false"/>
+    <param name="run_tag" value="cf2_g01"/>
+    <param if="$(eval arg('output_dir') != '')" name="log_dir" value="$(arg output_dir)"/>
+    <remap from="odom"         to="/cf2_g01/odom"/>
+    <remap from="imu"          to="/cf2_g01/imu"/>
+    <remap from="local_pc"     to="/pcl_render_node/cloud"/>
+    <remap from="goal"         to="/cf2_g01/planner_goal"/>
+    <remap from="px4ctrl"      to="/cf2_g01/cmd_bodyrate"/>
+    <remap from="cmd"          to="/cf2_g01/predicted_state"/>
+    <remap from="astar_path"   to="/cf2_g01/astar"/>
+    <remap from="grid_map"     to="/cf2_g01/local_map"/>
+    <remap from="mpc_path"     to="/cf2_g01/prediction"/>
+    <remap from="sfc"          to="/cf2_g01/corridor"/>
+    <remap from="goal_pub"     to="/cf2_g01/planner_endpoint"/>
+    <remap from="bridge_state" to="/cf2_g01/unused_bridge_state"/>
+  </node>
+
+  <node if="$(arg use_rviz)" pkg="rviz" type="rviz" name="cf2_g01_rviz" output="screen"
+        args="-d $(find our_ipc_cf2_support)/config/cf2_g01.rviz">
+    <env name="DISABLE_ROS1_EOL_WARNINGS" value="1"/>
+    <env name="LP_NUM_THREADS" value="2"/>
+  </node>
+</launch>

@@ -1,0 +1,124 @@
+# Start in preview-only mode. Change this only after completing the staged tests
+# in docs/REAL_FLIGHT_GUIDE.md.
+mode: full_state   # 实飞唯一模式（2026-09-28 起；launch 的 mode:= 参数会覆盖此处）
+shadow_mode: true
+require_deadman: true
+
+command_topic: /planning/pos_cmd
+odom_topic: /mocap/odom
+deadman_topic: /ego_crazyswarm_bridge/deadman
+# 飞机 cf2：话题前缀 /cf2（与 crazyflies.yaml id=2、Nokov 刚体名 cf2 一致）。
+# 本文件用于 cf2 跑 our-IPC 全流程的自包含 bridge。
+cf_prefix: /cf2
+crazyswarm_server_node: /crazyswarm_server
+expected_frame: world
+require_crazyswarm_tf: true
+
+output_rate: 50.0
+status_rate: 5.0
+command_timeout: 0.25
+odom_timeout: 0.20
+deadman_timeout: 0.30
+service_timeout: 1.0
+setpoint_drain_time: 0.10
+server_disconnect_timeout: 0.20
+server_graph_check_rate: 10.0
+server_graph_timeout: 0.50
+maximum_header_age: 0.50
+maximum_future_stamp: 0.10
+crazyswarm_tf_timeout: 0.20
+maximum_crazyswarm_tf_position_error: 0.15
+maximum_crazyswarm_tf_yaw_error: 0.35
+require_crazyswarm_log: true
+# 放宽：静态实测 log 偶发 0.3~0.5 s 间隔（cf1 明显、cf2 少量），0.30 s 会误触发
+# 自动降落。取 0.80 s 容忍瞬时抖动，真断链(秒级)仍能触发降落。
+crazyswarm_log_timeout: 0.80
+maximum_estimator_position_error: 0.20
+
+# 实测飞行区：房间 8(x)×8(y)×3(z) m，world 原点(0,0)为房间中心，四周内缩 0.2 m
+# （x/y ±3.8、z 0.2~2.8）。起飞点放到 (0,0) 附近以保证四周对称、不再贴边。
+geofence_min: [-3.0, -3.0, 0.20]
+geofence_max: [3.0, 3.0, 2.50]
+# Live enable is refused until these placeholder limits are measured and this
+# flag is changed to true. Do NOT set this to true with placeholder limits:
+# it would let a live takeover bypass the un-configured flight volume check.
+# This is intentionally false until the physical flight volume is measured.
+geofence_configured: true
+minimum_tracking_altitude: 0.30
+# IPC(param_cf2.yaml) 是逐轴限值(v 0.45/0.35、a 0.7)，bridge 这里是欧氏范数校验：
+#   最坏 ||v||=sqrt(0.45^2+0.45^2+0.35^2)=0.73 → 上限取 0.85
+#   最坏 ||a||=sqrt(3)*0.7≈1.21        → 上限取 1.30
+# 取整范数校验（_norm），必须覆盖 IPC 最坏欧氏值，否则一移动就被 HOLD 并自动降落。
+#
+# ★ 2026-11-19 按 v20 的实际 QP 限幅重算（v20: slack 1.5 / margin 0.12 /
+#   v 0.9·0.9·0.5 / a 1.0·1.0·0.9）：
+#     QP 速度上限（逐轴）= v_max*slack          = 1.35 / 1.35 / 0.75
+#                         → ||v|| = sqrt(1.35²+1.35²+0.75²)   = 2.051
+#     QP 加速度上限（逐轴）= a_max*slack-margin = 1.38 / 1.38 / 1.23
+#                         → ||a|| = sqrt(1.38²+1.38²+1.23²)   = 2.307
+#   原先 1.40 / 1.80 覆盖不住这两个值 —— 只要 MPC 把某一轴用满，bridge 就拒
+#   → HOLDING（终态，不回 TRACKING）→ 1 s 后自动降落。2026-11-18 实测发生过。
+#   所以这里提到 2.10 / 2.40（余量 2.4% / 4.0%）。
+#   ⚠ 这是「把校验门与 QP 允许集对齐」，不是「允许飞更快」：实际速度由
+#     path_dis 与 MPC 代价决定，且仍受下面的 maximum_odometry_speed 兜底。
+maximum_velocity: 2.10
+maximum_acceleration: 2.40
+maximum_yaw_rate: 1.00
+maximum_command_position_error: 0.40
+# A stationary, prop-off aircraft is valid for a planning data-path check.
+# Live control always enforces maximum_command_position_error.
+shadow_validate_tracking_error: false
+# 逐 tick 比较相邻两次已接受指令的位置差。IPC 转发的 setpoint 是「MPC 从实测状态外推
+# ctrl_delay 秒的轨迹点」（当前 ctrl_delay: 0.4），换目标/重规划时前视向量方向反转，
+# 逐 tick 变化可达 ~2|L|：
+#   |L| <= c*|v|_max + 0.5*c^2*a_max = 0.4*0.73 + 0.5*0.16*0.7 = 0.29 m
+#   → 方向反转时逐 tick 变化可达 ~0.58 m（实测 2026-09-10：max_jump = 0.534 m）
+# 所以**靠放宽本阈值治不了本**（任何有意义的 ctrl_delay 都会超出任何合理阈值）：
+# 真正的修法是补丁 3.12 —— IPC 在 planner.h 的 CmdPublish 里给发布出去的位置限速
+# （param_cf2.yaml 的 cmd_pos_rate_max: 1.0 m/s → 每 10 ms ≤0.010 m，bridge 每 50 ms
+#  最多看到 0.05 m）。改 ctrl_delay 后要联动的是 cmd_pos_rate_max，不是本参数。
+# 保留 0.35 作为兜底：覆盖 IPC 的合法前视，同时仍能拦住米级“瞬移”类故障。
+# 注意触发后 bridge 进 HOLDING，而 HOLDING **不会回到 TRACKING**，1 s 后即自动降落。
+maximum_command_jump: 0.35
+takeover_max_position_error: 0.10
+takeover_max_yaw_error: 0.35
+takeover_max_speed: 0.15
+takeover_wait_timeout: 15.0
+hold_land_timeout: 1.0
+minimum_valid_odom_altitude: -0.10
+# ★ 2026-11-19：本项**故意不跟着上面放宽**。它查的是实测 /mocap/odom 的 ||v||，
+#   是最后一道「飞机真的飞太快了」的保护。首飞 path_dis 0.05（巡航 0.50 m/s）时
+#   永远碰不到 1.50，所以留紧反而白赚一道保险。
+#   以后若要真的飞到 >1.4 m/s，这里会先于其它门触发 → HOLDING → 降落；
+#   到那时再按实测巡航速度 + 50% 余量单独放宽并记进实验台账。
+maximum_odometry_speed: 1.50
+maximum_odom_jump: 0.20
+
+land_height: 0.05
+land_duration: 2.5
+notify_valid_millisecs: 100
+landing_confirmation_timeout: 5.0
+landing_altitude_tolerance: 0.10
+landing_speed_tolerance: 0.15
+touchdown_confirmation_duration: 0.50
+touchdown_position_tolerance: 0.05
+motor_stop_repeat_count: 3
+motor_stop_repeat_interval: 0.02
+
+# ---- 模式二（bodyrate）专用（2026-09-29）----
+# attitude_topic 必须与 our-ipc_cf2.launch 的 attitude_out 一致（模式二作业时
+# 传 attitude_out:=/planning/attitude_cmd）。hold_thrust 为 HOLD 悬停推力
+# （归一化 0..1），须装桨受控标定。首次 bodyrate 接管等待期间保留高层控制，
+# 不使用固定 hold_thrust 抢占；只有已经执行过 bodyrate 后的 HOLD 才使用此值。
+attitude_topic: /planning/attitude_cmd
+# Optional cf-control-style commander handoff.  Keep false for the existing
+# mode-2 baseline; the dedicated reference launch enables it explicitly.
+bodyrate_handoff_enabled: false
+maximum_body_rate: 6.0
+minimum_thrust: 0.05
+maximum_thrust: 0.90
+# 2026-11-19：同步到最终标定工作点 0.3979，与 candidate.yaml:7 /
+# common.launch:8 / 真实架次 runtime_params.yaml 的 /our_ipc_node/hover_perc 一致。
+# 旧值 0.59914 是 10/09 21:02 单架次接管前 5 s 的候选（vbat 3.621 V），
+# 从未验证自由飞行稳定，已停用。
+hold_thrust: 0.3979

@@ -9,6 +9,11 @@
 
 详细技术原理、公式、参数调优说明、话题接口与日志格式见 [OUR_IPC_GUIDE.md](OUR_IPC_GUIDE.md)。
 
+实飞与标定文档：
+- [docs/REAL_FLIGHT_GUIDE.md](docs/REAL_FLIGHT_GUIDE.md) — Crazyflie 2.1 + Nokov + Crazyswarm CTBR 实飞手册
+- [docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md) — 姿态对齐 `C` 与悬停工作点 `hover_perc` 标定指南
+- [docs/KEY_ISSUES_AND_SOLUTIONS.md](docs/KEY_ISSUES_AND_SOLUTIONS.md) — 仿真与实飞关键问题及已验证解决方案汇总
+
 ---
 
 ## 一、目录结构
@@ -51,10 +56,21 @@ our-IPC/
 │   │   ├── our-ipc_headless.launch    # 无 GUI 仿真启动文件
 │   │   ├── our-ipc_avoid.launch       # 突发障碍避障 + perfect_tracker + RViz
 │   │   ├── our-ipc_real.launch        # 实飞 MAVROS CTBR 接口
+│   │   ├── our-ipc_cf2.launch         # CF2 + Crazyswarm + Nokov CTBR 接口
 │   │   └── fast_avoid.launch          # 突发障碍测试环境节点
 │   └── test/
 │       ├── fast_avoid.cpp             # 突发障碍生成与最小距离评测节点
 │       └── *_test.cpp                 # 单元测试（安全管、反馈、复用、MPC 守卫等）
+├── our_ipc_cf2_support/               # 自包含 CF2.1 实飞与动力学仿真支持包
+│   ├── ctbr_runtime/                  # v27 patched crazyswarm_server + Nokov-only mocap + bridge 源码与构建脚本
+│   ├── config/                        # v20 实飞/仿真 YAML、RViz 及 maps/ 场景配置
+│   ├── launch/                        # cf2_paper_flight / cf2_gate_interactive / cf2_ground_check / cf2_experiment 等
+│   ├── scripts/                       # env.sh、安全守护、标定、诊断、bag 分析及仿真辅助脚本
+│   └── test/                          # Python 单元测试（姿态对齐、守护、bridge 契约等）
+├── docs/                              # 实飞指南、标定指南与关键问题记录
+│   ├── REAL_FLIGHT_GUIDE.md
+│   ├── CALIBRATION_GUIDE.md
+│   └── KEY_ISSUES_AND_SOLUTIONS.md
 └── uav_sim/                           # 四旋翼仿真环境
     ├── README.md
     ├── quadrotor_msgs/                # ROS 消息包: quadrotor_msgs
@@ -158,14 +174,30 @@ source devel/setup.bash
 roslaunch our_ipc fast_avoid.launch
 ```
 
-### 5. 无 GUI 仿真与实飞启动
+### 5. 无 GUI 仿真、CF2 动力学仿真与实飞启动
 
 ```bash
 # 无头仿真（日志默认写入 ~/.ros/our_ipc_logs，可用 log_dir:= 覆盖）
 roslaunch our_ipc our-ipc_headless.launch run_tag:=my_test log_dir:=/tmp/our_ipc_logs
 
+# CF2 动力学闭环仿真（场景 s1/s2/s3/s4w10/s4w12/s4w15/s5，组别 g00/g10/g01/g11）
+roslaunch our_ipc_cf2_support cf2_experiment.launch scenario:=s3 group:=g11 use_rviz:=false exit_after_reached:=true
+
 # 实飞 MAVROS CTBR 模式
 roslaunch our_ipc our-ipc_real.launch run_tag:=real_flight
+
+# CF2.1 + Nokov + Crazyswarm CTBR 实飞（先构建 runtime，详见 docs/REAL_FLIGHT_GUIDE.md）
+source $(rospack find our_ipc_cf2_support)/scripts/env.sh
+bash $(rospack find our_ipc_cf2_support)/ctbr_runtime/build_ctbr_runtime.sh
+roslaunch our_ipc_cf2_support cf2_ground_check.launch                       # 拆桨地面预检
+roslaunch our_ipc_cf2_support cf2_paper_flight.launch arm:=true obstacles:=mocap  # 正式实飞
+```
+
+运行 Python 单元测试：
+
+```bash
+source $(rospack find our_ipc_cf2_support)/scripts/env.sh
+python3 -m unittest discover -s $(rospack find our_ipc_cf2_support)/test -v
 ```
 
 ---

@@ -1,0 +1,260 @@
+simulation: false
+perfect_simu: false
+cmd_publish_predicted: true
+frequency: 100.0
+ctrl_delay: 0.0
+hover_esti: false
+hover_perc: 0.3979
+thrust_limit: 0.8
+yaw_ctrl_flag: true
+yaw_gain: 0.6
+yaw_rate_max: 0.3
+tracking:
+  feedback: true
+  protection: true
+  kR: 3.5
+  kYaw: 0.0
+  yaw_ref: 0.0
+  rate_limit_xy: 3.0
+  rate_limit_z: 0.3
+  thrust_min: 0.08
+  thrust_max: 0.8
+  acc_min: 0.5
+  axis_sin_min: 0.1
+bodyrate:
+  reference_outer_loop: false
+mocap:
+  body_align_rpy_deg:
+  - -0.1219985541
+  - -1.6401630596
+  - -2.2967054965
+task_safety:
+  enabled: true
+  state_timeout: 0.12
+  command_timeout: 0.12
+  bridge_timeout: 0.6
+  future_tolerance: 0.02
+  require_map: false
+  map_timeout: 0.5
+task_recovery:
+  enabled: true
+  max_reuse_age: 0.2
+  hold_timeout: 5.0
+  settle_time: 0.5
+  hold_radius: 0.35
+  corridor_margin: 0.0
+  max_hold_entries_per_goal: 3
+  fence_min:
+  - -3.0
+  - -3.0
+  - 0.3
+  fence_max:
+  - 3.0
+  - 3.0
+  - 2.4
+odom_glitch_enable: true
+odom_glitch_speed_max: 1.0
+odom_glitch_jump_min: 0.02
+anchor_z_min: 0.25
+cmd_pos_rate_max: 0.6
+cmd_vel_rate_max: 1.4
+cmd_acc_rate_max: 5.0
+cmd_lead_brake: 0.0
+cmd_lead_brake_full_state: false
+mpc_fail_hold_ticks: 20
+goal_x: 0.0
+goal_y: 0.0
+goal_z: 1.0
+goal_reach_dis: 0.02
+goal_reach_speed: 0.03
+sfc_dis: 0.12
+sfc_box_xy: 3.0
+sfc_box_z_min: 0.3
+sfc_box_z_max: 2.4
+sfc_use_shrunk_membership: true
+astar:
+  # v20 论文实飞版：真 3D 搜索（配合 launch 的 max_vertical / fence_z 带宽）
+  planar: false
+  spherical_inflation: true
+  resolution: 0.1
+  map_x_size: 20.0
+  map_y_size: 20.0
+  map_z_size: 3.0
+  # P4 虚拟障碍阶段：0.35 -> 0.25。0.35 会把 0.6 m 箱膨胀成 1.3 m，默认双箱
+  # （中心距 1.6 m）只剩 0.30 m 可过，虚拟障碍练不起来。0.25 与
+  # our_ipc_cf2_support/config/virtual_obstacle_cf2.yaml 的几何建议一致。
+  # ⚠ 换到实物障碍时必须重新评估：0.25 意味着 A* 只留 0.25 m 半宽余量，
+  #   再叠加实测 3-5 cm 位置偏差与超调，实机贴障余量要先按 P4 数据核过。
+  #
+  # 2026-11-16 v15（窄门）：0.25 → 0.12。
+  #   窄门布局是「兩只 0.6 m 箱，中心距 1.0 m」⇒ 净距 0.40 m、半宽 0.20 m。
+  #   膨胀 0.25 时 A* 可行宽度 = 0.40 - 0.50 < 0 ⇒ 穿不过去，只能绕行
+  #   （check_obstacle_layout.py 实测：路径 3.456 m、绕行 +82%、横向摆出 1.09 m）。
+  #   0.12 时余量 0.080 m，网格搜索给直穿（路径 1.900 m、横向 0.010 m）。
+  #   降到 0.12 的理由：A* 膨胀只需覆盖「网格离散化 + 起飞悬停点偏差」，
+  #   剩下的跟踪/地图/延迟余量由 tube 承担（本次 tube 先关，见下）。
+  # v20 论文实飞版：0.12 -> 0.18。虚拟/实物箱均为 0.6 m 方柱，0.18 留出的贴障余量
+  # 大于实测 position 模式跟踪偏差（0.13~0.20 m），换实力障碍物时先按 P4 数据核过。
+  expand_dyn: 0.18
+  expand_fix: 0.18
+fsm:
+  ref_dis: 1
+  # 2026-11-19：0.09 -> 0.07 ⇒ 参考速度 **0.70 m/s**（原 0.90）
+  #   参考速度 = ref_dis × path_dis / step = 1 × 0.07 / 0.1
+  #   ⚠ 这里才是真正决定巡航速度的参数；改 mpc/v*_max 不会变快或变慢。
+  #   降到 0.70 的原因：v20 的 hold 恢复临界速度约 0.76 m/s（u=2.0、
+  #   hold_radius 0.35 的离线 probe），0.90 巡航高于它 ⇒ 中途一旦进 HOLD
+  #   必失败。0.80 仍在 0.76 之上，等于没解决问题，所以直接过一档。
+  path_dis: 0.07
+sfc_cache:
+  # 2026-11-13 P5-A：只开缓存，其余机制（tube / monitor / B / W / D）全部保持关闭。
+  # 判据：`sfc_reuse` 从 0 变为明显非零、`rebuild` 从每周期 1 降下来、`sfc_gen`
+  # 每周期耗时降约 80%。**不要**用整周期 `cycle_total` 判断——SFC 只占约 4%。
+  # 回归闸门：`dist_goal` / `min_obs` / 横向摆出 / `path cost` 与 P4 六架次一致
+  # （缓存只该省计算，不该改变路径）。
+  # 反之若 `sfc_reuse` 恒为 0 或 `rebuild` 持续为 1，说明缓存没命中，本架不作数据。
+  #
+  # 2026-11-13 晚 v8：**缓存关闭**，其余参数一个没动。
+  # 目的：判断 v7（复用 62–64%）的末端/路径跟踪退化是不是缓存造成的。
+  # 对比预期（见 docs/KEY_ISSUES_AND_SOLUTIONS.md §9）：
+  #   若缓存无副作用  → 末端最近距离仍 2.8–4.1 cm、|p−ref| p50 仍 0.025–0.033
+  #   若缓存就是原因  → 末端回到 0.6–1.4 cm、|p−ref| p50 回到 0.011–0.016
+  # `margin` / `map_check` 等保留原值：缓存关时它们全部不生效，保留是为了和 v7
+  # 保持逐行可比（diff 只有 enabled 这一行）。
+  #
+  # 2026-11-16 v16（窄门 + 缓存）：**缓存打开**，其余与 v15 逐行相同。
+  #   对照意图：窄门里路径更短、走廊更窄，看缓存复用率是否仍成立。
+  #   回归闸门：`dist_goal` / `min_obs` / 横向摆出与 v15 一致。
+  enabled: true
+  ttl: 0.5
+  # 2026-11-13 离线诊断（docs/KEY_ISSUES_AND_SOLUTIONS.md）：
+  # 用 `/mkr_arr` 里的走廊网格重算出「飞机到缓存走廊表面的带符号距离」：
+  #   n=341，中位 0.131，min 0.080，**max 0.139**，`inside_fraction = 1.0`
+  # ⇒ 飞机从来就在走廊**内**，但任何时刻都不可能“内 0.15 m”。
+  # 0.15 的通过率是 **0%**（与飞行段 100% `R_OUT_OF_SFC` 完全一致），
+  # 0.10 是 **94%**、0.08 是 99.7%。
+  # 取 0.10：保留真实余量（必须离走廊面≥0.10 m 才复用），同时给 94% 的复用机会。
+  margin: 0.10
+  map_check: true
+  inflate: 0.15
+  check_stride: 4
+  force_period: 0.0
+# 2026-11-14 P5-B：D 因果诊断（M5，**只读**）。
+# revision_align_ 只做两件事：把「已发布计划」存进 revision_history_，
+# 然后在下一个周期查询「该计划在观测时刻的预测位置」，得到
+# same_time_ex/ey/ez = observed − predicted。**不改输出、不 fault。**
+#
+# 2026-11-16 v15：关掉。本阶段不采 same_time 数据，减少一个变量。
+consistency:
+  align_previous_plan: false
+tube:
+  # 2026-11-17 v18：**只记录越界，不判死**。
+  #   ⛔ `monitor: 1` 在 `ctrl_abnormal_` 时直接 `TaskFault("tube tracking budget
+  #   exceeded")`（planner.cpp:673）⇒ output latched OFF ⇒ 降落。v16 两架次
+  #   （20261117_112410 / 113035）就是这样在 48.9 s 掉的。
+  #   实测 `|e_track|` p99 = 0.0287/0.0288、max = 0.0324/0.0318，而阈值
+  #   `r_track + kv·|v|` = 0.03 ⇒ 必然踩，且 `monitor_n=5` 连续 5 拍就锁死。
+  #
+  #   `monitor: 0` + `r_track > 0`：`event_bits_ |= EV_TUBE_OVER` 仍无条件置位
+  #   （planner.cpp:650 一带），但 `ctrl_abnormal_` 永不置位 ⇒ **永不 fault**。
+  #   这正是代码注释里写的「2026-10-08 消融解耦」用法。
+  enabled: false
+  r_body: 0.07
+  r_map: 0.05
+  r_loc: 0.0
+  r_delay: 0.0
+  r_track: 0.03
+  r_track_kv: 0.0
+  monitor: 0
+  monitor_n: 5
+  monitor_ok_n: 15
+  conservative: false
+mpc:
+  horizon: 15
+  step: 0.1
+  ctrl_delay: 0
+  R_p: 1000.0
+  R_v: 0.0
+  R_a: 0.0
+  R_u: 0.1
+  R_u_con: 0.2
+  R_pN: 2000.0
+  R_vN: 1000.0
+  R_aN: 1000.0
+  D_x: 0.0
+  D_y: 0.0
+  D_z: 0.0
+  # ── v20 论文实飞版（2026-11-18 定稿；2026-11-19 降速到 0.70 m/s）──
+  # 参考速度 = ref_dis × path_dis / step = 1 × 0.07 / 0.1 = **0.70 m/s**
+  # ⚠ 与 constraint_slack 1.5 联动：MPC 内部速度上限 ×1.5 = 0.80×1.5 = 1.20，
+  #   验收门限同值；bridge 的欧氏范数门限见 §10.7：
+  #     slack·‖v_max‖ = 1.5 × √(0.8²+0.8²+0.45²) = 1.5 × 1.2164 = **1.825**
+  #     对 bridge maximum_velocity 2.10 ⇒ 余量 **0.275**（降速前只有 0.049）
+  #   v_max 只比参考速度 0.70 高 0.10（+14%），给修正留头寸又不让 QP 跑飞。
+  #   a_max / u_max 本轮**不动**：它们决定 hold 恢复的 jerk 预算，一改就会把
+  #   0.76 m/s 那个临界速度一起挪走，失去本轮降速的意义。
+  vx_min: -0.8
+  vy_min: -0.8
+  vz_min: -0.45
+  vx_max: 0.8
+  vy_max: 0.8
+  vz_max: 0.45
+  ax_min: -1.0
+  ay_min: -1.0
+  az_min: -0.9
+  ax_max: 1.0
+  ay_max: 1.0
+  az_max: 0.9
+  ux_min: -2.0
+  uy_min: -2.0
+  uz_min: -1.2
+  ux_max: 2.0
+  uy_max: 2.0
+  uz_max: 1.2
+  # 2026-11-12 18:13（`runs` 里那一架）：这一项**只**放大
+  # `TaskRecoveryCommand` 的验收门限（`MotionBounds()` = v/a 上限 × slack）。
+  # MPC 自己的约束不动：内部仍用 v_max_/a_max_ = 0.5/0.6，而且
+  # `StatusSaturation()` 会把初始状态夹回这组值，所以轻微越界的实测状态
+  # 进来也不会把 MPC 带飞。
+  # 1.0 时那架次死在 “raw MPC state outside recovery bounds”：悬停中动捕
+  # 二次差分出的 a_y=0.6202 只超 0.6 的 3.4%，TRACKING 进 0.28 s 就把整个
+  # 任务锁死了。1.5 ⇒ v 上限 0.75/0.75/0.45、a 上限 0.9，留 45% 余量；
+  # 真正发散的估计（位置跳变 ⇒ 速度 m/s 级）仍然会被拒。
+  constraint_slack: 1.5
+  strict_solver: true
+  solver_tolerance: 1.0e-06
+  solver_max_iterations: 6000
+  solver_time_limit: 0.025
+  normalize_corridor: true
+  planning_acceleration_margin: 0.12
+mpc_sim_failure_brake: false
+mpc_sim_rejoin_gain: 0.0
+run_tag: cf2_ctbr_flight
+rate_limit: 3.0
+track_err_limit: 0.25
+task_state:
+  enabled: true
+  learn_thrust_scale: true
+  # 2026-11-12 18:33：`TaskVelocityAcceleration::add()` 要求窗口内 **≥5 个样本**
+  # 且跨度 ≥ window*0.65。动捕 100 Hz 下 0.04 s 窗口里只有 **4 个**，于是
+  # `valid` 结构性失效，实测 **51–66% 的周期为无效**（最长连续 9–14 拍），
+  # `TaskRecoveryCommand` 又在第一个无效拍就 `TaskFault` ⇒ 接管成败率运气。
+  # 离线复算同一套逻辑：0.04 → 无效 55%；**0.08 → 无效 1.9–7.4%**（最长 6–7 拍）。
+  # 允许范围是 [0.02, 0.1]（`planner.h:173-174` 会校验），取 0.08 = 8 个样本。
+  velocity_window: 0.08
+  # 2026-11-12 v4：证据质量类判据的持久化窗口（docs/KEY_ISSUES_AND_SOLUTIONS.md）。
+  # 条件必须连续成立 fault_sustain_s 才 latch，单拍只跳过。
+  # 0.30 s = 30 个 100 Hz 控制周期；实测估计值最长连续无效 6–7 拍、动捕单帧跳变
+  # 1–2 拍，都在窗口内。允许范围 (0, 2]，`planner.h` 会校验。
+  # 归零（≤0）会直接抛异常，不允许“关掉”这个机制。
+  fault_sustain_s: 0.30
+  stable_input_window: 0.18
+  scale_time_constant: 0.08
+  fixed_heading: true
+  forwarded_model: true
+  hover_feedback: true
+  preflight_preview: true
+  hover_equilibrium_init: true
+  split_equilibrium: true
+  diagnostics: true
+log_dir: ""

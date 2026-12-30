@@ -1,0 +1,98 @@
+# CF2 现场真障碍物配置（Nokov 动捕刚体实时给位置）
+#
+# 2026-11-19 rev4：现场实际使用 **5 个** 实物障碍物，只有 obstacle2_1 不存在。
+#   启用： obstacle1     0.6 x 0.6 x 0.6
+#          obstacle2_2   0.6 x 0.6 x 1.2
+#          obstacle3_1   0.6 x 0.6 x 1.8
+#          obstacle3_2   0.6 x 0.6 x 1.8
+#          obstacle3_3   0.6 x 0.6 x 1.8
+#   停用： obstacle2_1   ← 现场没有这只刚体，保持 enabled: false，
+#                        否则每 2 s 刷一次 "no valid pose for obstacle2_1"
+#
+# 为什么不用 ego-planner 包里那份默认 `mocap_obstacles.yaml`：
+#   - 那份把 obstacle2_1 也设成 enabled: true，会一直刷无效位姿告警；
+#   - 放在本目录里可以随 profile 一起 pin，架次可复现。
+#
+# 几何语义：`center_offset` / `size` 都在**刚体自身坐标系**里描述箱子，
+# 与障碍物摆在场地哪个位置无关（位置由动捕实时给出）。
+#   center_offset = 箱子几何中心 相对 刚体原点
+#   size          = 箱子三条边长
+#
+#   obstacle1    : 球群装在 0.6 m 立方顶面中心 -> offset_z = 0.30 - 0.58 = -0.28
+#   obstacle2_x  : 1.2 m 高，球群在顶面 -> offset_z = 0.60 - 1.14 = -0.54
+#   obstacle3_x  : 1.8 m 高，球群在顶面 -> offset_z = 0.90 - 1.71 = -0.81
+#                  (3_3 实测 0.78，沿用原值)
+#
+# ⚠ 启动后日志应看到 5 条 "size=[...] points per frame"，且 RViz 里
+#   `/obstacles/world_cloud` 正好是 5 个箱子、位置和实物重合。
+#   少一个就看 `no valid pose for <name>`，多一个就说明禁用没生效。
+#
+# ⚠ pose_topic 必须和 `our_ipc_cf2_support/config/nokov_cf2_pose_only.yaml`
+#   里 rigid_bodies 的 `pose:` 一字不差。动捕刚体删掉重建后 ID 会重排，
+#   用 `nokov_id_probe.sh 10.1.1.198` 复核后一起改三处 YAML。
+
+topic: /obstacles/world_cloud
+frame_id: world
+publish_rate: 10.0
+resolution: 0.1
+
+# freeze：丢跟踪时继续发布上一份有效位姿（保守：绕幻影，而不是穿实物）
+# drop  ：丢跟踪时把这只从点云里摘掉
+stale_behavior: freeze
+pose_timeout: 1.0
+
+# 禁止与旧的 static_obstacles.launch 同时发布同一话题。保持开启。
+check_topic_exclusivity: true
+
+obstacles:
+  # ── 0.6 x 0.6 x 0.6 立方 ──────────────────────────────────────────
+  - name: obstacle1
+    enabled: true
+    pose_topic: /mocap_node/obstacle1/pose
+    center_offset: [0.0, 0.0, -0.28]
+    size: [0.6, 0.6, 0.6]
+    yaw_offset: 0.0
+    use_body_orientation: true
+
+  # ── 0.6 x 0.6 x 1.2 ──────────────────────────────────────────────
+  # obstacle2_1 现场不存在，必须保持停用
+  - name: obstacle2_1
+    enabled: false
+    pose_topic: /mocap_node/obstacle2_1/pose
+    center_offset: [0.0, 0.0, -0.54]
+    size: [0.6, 0.6, 1.2]
+    yaw_offset: 0.0
+    use_body_orientation: true
+
+  - name: obstacle2_2
+    enabled: true
+    pose_topic: /mocap_node/obstacle2_2/pose
+    center_offset: [0.0, 0.0, -0.54]
+    size: [0.6, 0.6, 1.2]
+    yaw_offset: 0.0
+    use_body_orientation: true
+
+  # ── 0.6 x 0.6 x 1.8 ──────────────────────────────────────────────
+  - name: obstacle3_1
+    enabled: true
+    pose_topic: /mocap_node/obstacle3_1/pose
+    center_offset: [0.0, 0.0, -0.81]
+    size: [0.6, 0.6, 1.8]
+    yaw_offset: 0.0
+    use_body_orientation: true
+
+  - name: obstacle3_2
+    enabled: true
+    pose_topic: /mocap_node/obstacle3_2/pose
+    center_offset: [0.0, 0.0, -0.81]
+    size: [0.6, 0.6, 1.8]
+    yaw_offset: 0.0
+    use_body_orientation: true
+
+  - name: obstacle3_3
+    enabled: true
+    pose_topic: /mocap_node/obstacle3_3/pose
+    center_offset: [0.0, 0.0, -0.78]
+    size: [0.6, 0.6, 1.8]
+    yaw_offset: 0.0
+    use_body_orientation: true

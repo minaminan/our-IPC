@@ -1,0 +1,94 @@
+# Frozen v2 simulation defaults. Evidence: our_ipc_cf2_support/config.
+# Model consistency is not full identification of the physical aircraft.
+simulation: true
+perfect_simu: false
+cmd_publish_predicted: true
+frequency: 100.0
+ctrl_delay: 0.0
+hover_esti: false
+thrust_limit: 0.8
+bodyrate:
+  reference_outer_loop: false
+mocap:
+  body_align_rpy_deg:
+  - 0.0
+  - 0.0
+  - 0.0
+tracking:
+  feedback: true
+  protection: true
+  kR: 10.0
+  kYaw: 0.0
+  rate_limit_xy: 3.0
+  rate_limit_z: 0.3
+  thrust_min: 0.08
+  thrust_max: 0.8
+yaw_ctrl_flag: false
+yaw_gain: 0.6
+goal_x: 0.0
+goal_y: 0.0
+goal_z: 1.0
+goal_reach_dis: 0.02
+goal_reach_speed: 0.03
+odom_glitch_enable: false
+sfc_dis: 0.12
+sfc_box_xy: 3.0
+sfc_box_z_min: 0.3
+sfc_box_z_max: 2.4
+astar:
+  planar: true
+  spherical_inflation: true
+  resolution: 0.1
+  map_x_size: 20.0
+  map_y_size: 20.0
+  map_z_size: 3.0
+  expand_dyn: 0.35
+  expand_fix: 0.35
+fsm:
+  ref_dis: 1
+  path_dis: 0.03
+sfc_cache:
+  enabled: false
+tube:
+  enabled: false
+  r_track: 0.0
+  conservative: false
+mpc:
+  horizon: 15
+  step: 0.1
+  ctrl_delay: 0
+  R_p: 1000.0
+  R_v: 0.0
+  R_a: 0.0
+  R_u: 0.1
+  R_u_con: 0.2
+  R_pN: 2000.0
+  R_vN: 1000.0
+  R_aN: 1000.0
+  vx_min: -0.5
+  vy_min: -0.5
+  vz_min: -0.3
+  vx_max: 0.5
+  vy_max: 0.5
+  vz_max: 0.3
+  ax_min: -0.6
+  ay_min: -0.6
+  az_min: -0.6
+  ax_max: 0.6
+  ay_max: 0.6
+  az_max: 0.6
+  ux_min: -1.2
+  uy_min: -1.2
+  uz_min: -1.2
+  ux_max: 1.2
+  uy_max: 1.2
+  uz_max: 1.2
+  constraint_slack: 1.0
+  strict_solver: true
+  solver_tolerance: 1.0e-06
+  solver_max_iterations: 6000
+  solver_time_limit: 0.025
+  normalize_corridor: true
+mpc_sim_failure_brake: true
+sfc_use_shrunk_membership: false
+mpc_sim_rejoin_gain: 2.0

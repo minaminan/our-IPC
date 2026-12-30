@@ -1,0 +1,24 @@
+# Frozen v2 simulation defaults. Evidence: our_ipc_cf2_support/config.
+# Model consistency is not full identification of the physical aircraft.
+sfc_dis: 0.12
+sfc_cache:
+  enabled: false
+  ttl: 0.5
+  margin: 0.15
+  map_check: true
+  inflate: 0.15
+  check_stride: 4
+  force_period: 0.0
+tube:
+  enabled: false
+  r_body: 0.07
+  r_map: 0.05
+  r_loc: 0.0
+  r_delay: 0.0
+  r_track: 0.05
+  r_track_kv: 0.1
+  monitor: 0
+  monitor_n: 5
+  monitor_ok_n: 15
+  conservative: false
+hover_esti: false

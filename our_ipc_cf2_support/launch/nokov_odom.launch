@@ -1,0 +1,29 @@
+<launch>
+  <!-- Self-contained Nokov pose-only + /mocap/odom launcher (cf2). -->
+  <arg name="pose_topic"            default="/mocap_node/cf2/pose"/>
+  <arg name="odom_topic"            default="/mocap/odom"/>
+  <arg name="mocap_config_file"     default="$(find our_ipc_cf2_support)/config/nokov_cf2_pose_only.yaml"/>
+  <arg name="frame_id"              default="world"/>
+  <arg name="child_frame_id"        default="cf2"/>
+  <arg name="vel_lpf_gain"          default="0.3"/>
+  <arg name="velocity_window"       default="0.05"/>
+  <arg name="velocity_reset_gap"    default="0.50"/>
+  <arg name="maximum_position_step" default="0.20"/>
+
+  <include file="$(find mocap_nokov)/launch/mocap.launch">
+    <arg name="mocap_config_file" value="$(arg mocap_config_file)"/>
+  </include>
+
+  <node pkg="nokov_odom_bridge" type="odom_bridge" name="odom_bridge" output="screen">
+    <param name="pose_topic"            value="$(arg pose_topic)"/>
+    <param name="odom_topic"            value="$(arg odom_topic)"/>
+    <param name="frame_id"              value="$(arg frame_id)"/>
+    <param name="child_frame_id"        value="$(arg child_frame_id)"/>
+    <param name="vel_lpf_gain"          value="$(arg vel_lpf_gain)"/>
+    <param name="velocity_window"       value="$(arg velocity_window)"/>
+    <param name="velocity_reset_gap"    value="$(arg velocity_reset_gap)"/>
+    <param name="maximum_position_step" value="$(arg maximum_position_step)"/>
+    <param name="publish_odom"          value="true"/>
+    <param name="publish_tf"            value="false"/>
+  </node>
+</launch>

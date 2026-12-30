@@ -1,0 +1,146 @@
+#----------------- MPC param: SLOW / SAFE profile (cf2 + ego_crazyswarm_bridge, position mode) -----------------#
+# 用途：先把速度降到约 2/3，用于验证整条链路的稳定性（动捕 → IPC → bridge → CF），
+#       确认没问题后再"一级一级"提回激进档。**共 5 处不同**（下表；其中 sfc_dis 是
+#       放大、不是降速）—— 这样出问题时能确定"变量只有速度 + 走廊余量"。
+#
+#   项                    param_cf2.yaml     本档(param_cf2_slow.yaml)
+#   mpc.vx/vy_min,max     ∓0.45               ∓0.30
+#   mpc.vz_min,max        ∓0.35               ∓0.20
+#   fsm.path_dis          0.04                0.025
+#   cmd_pos_rate_max      0.6                 0.4
+#   sfc_dis               0.2                 0.3（★ 放大：掉头门槛 0.53→0.65 m/s）
+#
+# ⚠ 为什么要成组改：**走廊/参考的推进速度 = ref_dis × path_dis / step 必须 ≤ v_max**
+#   （guide §9/§10）。本档 = 1 × 0.025 / 0.1 = 0.25 m/s，比 v_max 0.30 低 17% ✓。
+#   只降 v_max 而不降 path_dis，会让"远段长走廊"不可达 → QP 持续 Primal Infeasible。
+# ⚠ 保持不变（不要一起降）：加速度限幅 ±0.7（制动能力）、expand_* 0.25、
+#   constraint_slack 1.03、ctrl_delay 0.4、goal_reach_dis 0.2、map/sfc_box 几何。
+#   注：sfc_dis 本档是**放大到 0.3**（不是保持 0.2）—— 掉头门槛 v_turn = √(2·a·sfc_dis)
+#   由 0.53 → 0.65 m/s，给低速档的绕障/转角留更多走廊余量（见 guide §4.3）。
+# ⚠ bridge 的 maximum_velocity/acceleration（0.85/1.30）**不要动**：它们只是上限，
+#   降速后欧氏余量更大 —— √(0.309²×2 + 0.206²) = 0.50 < 0.85 ✓，√3×0.721 = 1.25 < 1.30 ✓
+#
+# 用法：
+#   roslaunch ipc our-ipc_cf2.launch param:=$(rospack find ipc)/config/param_cf2_slow.yaml
+#   回到正常档：不传 param 参数（默认就是 param_cf2.yaml）
+#--------------------------------------------------------------------------------------------------------#
+simulation:    false     # 必须 false：启用 RC FSM；true 会一启动就强制 Command
+perfect_simu:  false     # ⚠ 保持 false：该开关会把 odom_v 清零（实飞要真实速度）
+cmd_publish_predicted: true   # 2026-09-27 合并新增：发布 MPC 预测位置（实飞 bridge 必需）
+frequency:     100.0
+# ctrl_delay：转发的 setpoint = MPC 从实测状态外推 ctrl_delay 秒的轨迹点（前视量）。
+#   本档保持 0.4（前视距离 = v×0.4 = 0.12 m，比正常档更小，接管检查更宽松）。
+#   约束：Command 入口处 v≈0，前视量 ≈ 0.5*t^2*a_max = 0.056 m < bridge 的
+#   takeover_max_position_error: 0.10 ✓
+ctrl_delay:    0.4
+sfc_dis:       0.3
+# sfc_box_*：安全走廊（SFC）的边界盒，对应 planner.cpp 里 GenerateAPolytope 的 bd。
+#   x/y = 相对走廊起点 p1 的半边长；z_min/z_max = **绝对** z 上下限。
+# 作用范围：`local_pc_` 为空（周围没点云/障碍物在裁剪框外）时，这个盒**本身就是走廊**，
+#   所以它直接决定 RViz 里看到的走廊大小，也决定 MPC 那一拍的可行域
+#   （默认硬编码 ±10 m / z[-0.5,3]，在空场里等于几乎没有走廊约束）。
+# ⚠ 约束：x/y 半边长必须 > 种子线最大长度（≈ MPC_HORIZON × ref_dis × path_dis = 0.375 m），
+#   否则 emvp 的 "ah/bh not in BD" 检查失败 → 返回空走廊 → 那一拍没有走廊约束。
+sfc_box_xy:       2.0
+sfc_box_z_min:   -0.2
+sfc_box_z_max:    2.0
+thrust_limit:  0.8       # 仅限 px4ctrl 输出，CF 链路不使用
+hover_esti:    false     # 无 mavros IMU，关闭在线推力 RLS
+hover_perc:    0.3       # 仅影响 px4ctrl 输出与初始 odom_a_，对 CF 链路不敏感
+
+yaw_ctrl_flag: true
+yaw_gain:      0.6
+yaw_rate_max:  0.8       # yaw 指令限速 rad/s（配合 planner.h 的限速补丁）
+# cmd_pos_rate_max：发布出去的位置 setpoint 限速（补丁 3.12）。
+#   正常档 0.6（> MPC 实际最大推进 0.4635，正常飞行不削顶）；
+#   本档取 0.4（> 0.30×1.03 = 0.309 ✓）—— 把"换目标时 setpoint 滑动"的最坏速度再砍一档，
+#   避免 CF 位置环以 1.5×v_max 追 setpoint 冲出去（见 guide 补丁十三）。
+# 0 表示不限速（不建议）。
+cmd_pos_rate_max: 0.4
+# ★ cmd_lead_brake（补丁十九）：前瞻封顶 / 负前瞻，语义同 param_cf2.yaml
+#   （along_max = 到目标沿程距离 − |v|²/(2·brake_a_dec)，目标在后方时 setpoint 落到飞机后方）。
+#   降速档巡航只有 0.65 m/s，若发现刹得太“急”（俯仰回摆明显），把 0.5 降到 0.3 即可。
+cmd_lead_brake: 0.5
+brake_v_enter: 0.25
+brake_a_dec: 0.8
+brake_goal_behind_min: 0.15
+# ★ cmd_lead_brake_full_state（2026-09-28 撞边事故修复）：前瞻封顶在 full_state 下也生效。
+#   原实现 full_state 自动停用（假设速度前馈足够刹车）——实飞证伪：高速越点后
+#   「指令点恒领先 + 速度前馈半刹」形成自持巡航平衡（0.55 m/s 滑行 3.3 s 撞场地边缘）。
+#   true = 照常封顶，并在真刹车段把 v/a 的沿程分量清零（位置说刹、速度不许继续巡航）。
+cmd_lead_brake_full_state: true
+# ★ 补丁二十：velocity/acceleration 连续性限速，语义同 param_cf2.yaml。
+#   降速档 v_max=0.30、a_max=0.7 不变 → 1.4 m/s²（=2×a_max）同样不削规划自身加减速。
+cmd_vel_rate_max: 1.4
+cmd_acc_rate_max: 5.0
+# mpc_fail_hold_ticks：MPC 连续无解（QP Primal Infeasible）多少拍后转入"位置保持直通"。
+mpc_fail_hold_ticks: 20
+# goal_reach_dis：到点判定半径（进入末点该半径内 → 显式清路径转就地悬停）。
+goal_reach_dis: 0.2
+# goal_reach_speed（2026-09-28 撞边事故修复）：到点判定速度门限 (m/s)。|v| 高于门限时
+#   即使进入 goal_reach_dis 半径也不清路径/不转悬停（继续朝目标减速），避免「高速到点」
+#   直接切进悬停分支（到点清路径时刹车距离已不足）。0 = 关闭（不带此键 = 0）。
+goal_reach_speed: 0.3
+# odom 合理性闸门（补丁 3.15）：与正常档一致。降速档飞机更快不了，1.0 m/s 阈值同样不会误触。
+odom_glitch_enable: true      # 跳变闸门（仿真默认关；实飞开）
+odom_glitch_speed_max: 1.0
+odom_glitch_jump_min: 0.02
+# anchor_z_min（补丁 3.18）：HOLD/冻结锚点最低高度 (m)，与正常档一致。
+anchor_z_min: 0.25
+
+goal_x:        0.0       # 进入 Command 后会被补丁覆盖为当前位置
+goal_y:        0.0
+goal_z:        0.5
+
+astar:
+  resolution:  0.15
+  map_x_size:  8.0       # A* 地图以飞机为中心 ±4 m，障碍需在 ±3.5 m 内可见
+  map_y_size:  8.0
+  map_z_size:  2.0       # 目标 z 钳位上限 = map_z_size-0.5 = 1.5 m（可飞 0.5~1.5；2026-09-21 由 1.5 上调）
+  expand_dyn:  0.25
+  expand_fix:  0.25
+
+fsm:
+  ref_dis:     1          # 每 MPC 拍参考点前进的 path 点数
+  # 走廊/参考推进速度 = ref_dis × path_dis / step = 1 × 0.025 / 0.1 = 0.25 m/s ≤ v_max 0.30 ✓
+  path_dis:    0.025
+
+mpc:
+  horizon:     15
+  step:        0.1
+  # constraint_slack：v/a 硬约束的缩放余量（>1 给可行集留体积，防止状态卡限幅角点时 QP 退化）
+  constraint_slack: 1.03
+
+  R_p:         1000.0
+  R_v:         0.0
+  R_a:         0.0
+  R_u:         0.0
+  R_u_con:     0.2
+  R_pN:        2000.0
+  R_vN:        200.0
+  R_aN:        200.0
+
+  D_x:         0.0
+  D_y:         0.0
+  D_z:         0.0
+
+  vx_min:     -0.30     # 本档：水平 ±0.30 m/s（正常档 0.45）
+  vy_min:     -0.30
+  vz_min:     -0.20     # 本档：垂直 ±0.20 m/s（正常档 0.35）
+  vx_max:      0.30
+  vy_max:      0.30
+  vz_max:      0.20
+
+  ax_min:     -0.7      # 加速度限幅**保持不变**（制动能力不降）
+  ay_min:     -0.7
+  az_min:     -0.7
+  ax_max:      0.7
+  ay_max:      0.7
+  az_max:      0.7
+
+  ux_min:     -100.0
+  uy_min:     -100.0
+  uz_min:     -100.0
+  ux_max:      100.0
+  uy_max:      100.0
+  uz_max:      100.0

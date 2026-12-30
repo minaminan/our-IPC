@@ -1,0 +1,113 @@
+<?xml version="1.0"?>
+<launch>
+  <!-- ==========================================================================
+       Interactive CF2.1 real-flight launch: full stack + RViz + gated goal tool.
+       No external experiment profile directories or manual CTBR_ENTRY_TRACE_FILE
+       export required (run_ctbr_server.sh auto-creates a trace file if unset).
+       ========================================================================== -->
+
+  <arg name="param"          default="$(find our_ipc_cf2_support)/config/param_cf2_flight.yaml"/>
+  <arg name="hover_perc"     default="0.3979"/>
+  <arg name="arm"            default="false" doc="true = ARM on start and enable live CTBR entry"/>
+  <arg name="rviz"           default="true"/>
+  <arg name="rviz_config"    default="$(find our_ipc_cf2_support)/config/cf2_gate.rviz"/>
+  <arg name="goal_bridge"    default="true"/>
+  <arg name="record"         default="true"/>
+  <arg name="session_root"   default="$(env HOME)/gate_sessions"/>
+  <arg name="session_label"  default=""/>
+  <arg name="session_dir"    default=""/>
+  <arg name="obstacles"      default="static" doc="none | static | mocap"/>
+
+  <arg name="max_horizontal" default="2.8"/>
+  <arg name="target_z"       default="0.55"/>
+  <arg name="fence_xy"       default="3.0"/>
+  <arg name="fence_z_min"    default="$(eval arg('target_z') - 0.05)"/>
+  <arg name="fence_z_max"    default="$(eval arg('target_z') + 0.05)"/>
+  <arg name="max_vertical"   default="0.0" doc="0 = fixed altitude; >0 = allow |target_z - odom_z|"/>
+
+  <arg name="tracking_seconds" default="36000"/>
+  <arg name="airborne_seconds" default="36000"/>
+
+  <!-- Optional runtime parameter overrides (applied after YAML load, before nodes start) -->
+  <arg name="vx_max" default=""/> <arg name="vy_max" default=""/> <arg name="vz_max" default=""/>
+  <arg name="ax_max" default=""/> <arg name="ay_max" default=""/> <arg name="az_max" default=""/>
+  <arg name="ux_max" default=""/> <arg name="uy_max" default=""/> <arg name="uz_max" default=""/>
+  <arg name="constraint_slack" default=""/>
+  <arg name="expand_fix" default=""/> <arg name="expand_dyn" default=""/>
+  <arg name="goal_reach_speed" default=""/>
+  <arg name="path_dis" default=""/> <arg name="ref_dis" default=""/>
+  <arg name="planar" default=""/>
+  <arg name="hold_timeout" default=""/> <arg name="settle_time" default=""/>
+  <arg name="hold_radius" default=""/> <arg name="max_hold_entries" default=""/>
+  <arg name="takeover_wait_timeout" default=""/>
+  <arg name="cache" default="" doc="SFC cache true/false; empty = use YAML"/>
+  <arg name="strict_solver" default=""/>
+  <arg name="solver_time_limit" default=""/>
+  <arg name="solver_debug" default="false"/>
+
+  <include file="$(find our_ipc_cf2_support)/launch/cf2_flight_stack.launch">
+    <arg name="param"                    value="$(arg param)"/>
+    <arg name="hover_perc"               value="$(arg hover_perc)"/>
+    <arg name="shadow_mode"              value="false"/>
+    <arg name="arm_on_start"             value="$(arg arm)"/>
+    <arg name="entry_live"               value="$(arg arm)"/>
+    <arg name="obstacles"                value="$(arg obstacles)"/>
+    <arg name="use_rviz"                 value="false"/>
+    <arg name="start_guard"              value="true"/>
+    <arg name="tracking_seconds"         value="$(arg tracking_seconds)"/>
+    <arg name="airborne_seconds"         value="$(arg airborne_seconds)"/>
+    <arg name="checked_frontend_enabled" value="true"/>
+    <arg name="task_phase"               value="F1_CTBR_FLIGHT"/>
+  </include>
+
+  <!-- Override layer targeting /our_ipc_node/... -->
+  <param if="$(eval arg('planar') != '')" name="/our_ipc_node/astar/planar" value="$(arg planar)" type="bool"/>
+
+  <param if="$(eval arg('vx_max') != '')" name="/our_ipc_node/mpc/vx_max" value="$(arg vx_max)" type="double"/>
+  <param if="$(eval arg('vy_max') != '')" name="/our_ipc_node/mpc/vy_max" value="$(arg vy_max)" type="double"/>
+  <param if="$(eval arg('vz_max') != '')" name="/our_ipc_node/mpc/vz_max" value="$(arg vz_max)" type="double"/>
+  <param if="$(eval arg('ax_max') != '')" name="/our_ipc_node/mpc/ax_max" value="$(arg ax_max)" type="double"/>
+  <param if="$(eval arg('ay_max') != '')" name="/our_ipc_node/mpc/ay_max" value="$(arg ay_max)" type="double"/>
+  <param if="$(eval arg('az_max') != '')" name="/our_ipc_node/mpc/az_max" value="$(arg az_max)" type="double"/>
+  <param if="$(eval arg('ux_max') != '')" name="/our_ipc_node/mpc/ux_max" value="$(arg ux_max)" type="double"/>
+  <param if="$(eval arg('uy_max') != '')" name="/our_ipc_node/mpc/uy_max" value="$(arg uy_max)" type="double"/>
+  <param if="$(eval arg('uz_max') != '')" name="/our_ipc_node/mpc/uz_max" value="$(arg uz_max)" type="double"/>
+
+  <param if="$(eval arg('vx_max') != '')" name="/our_ipc_node/mpc/vx_min" value="$(eval -float(arg('vx_max')))" type="double"/>
+  <param if="$(eval arg('vy_max') != '')" name="/our_ipc_node/mpc/vy_min" value="$(eval -float(arg('vy_max')))" type="double"/>
+  <param if="$(eval arg('vz_max') != '')" name="/our_ipc_node/mpc/vz_min" value="$(eval -float(arg('vz_max')))" type="double"/>
+  <param if="$(eval arg('ax_max') != '')" name="/our_ipc_node/mpc/ax_min" value="$(eval -float(arg('ax_max')))" type="double"/>
+  <param if="$(eval arg('ay_max') != '')" name="/our_ipc_node/mpc/ay_min" value="$(eval -float(arg('ay_max')))" type="double"/>
+  <param if="$(eval arg('az_max') != '')" name="/our_ipc_node/mpc/az_min" value="$(eval -float(arg('az_max')))" type="double"/>
+  <param if="$(eval arg('ux_max') != '')" name="/our_ipc_node/mpc/ux_min" value="$(eval -float(arg('ux_max')))" type="double"/>
+  <param if="$(eval arg('uy_max') != '')" name="/our_ipc_node/mpc/uy_min" value="$(eval -float(arg('uy_max')))" type="double"/>
+  <param if="$(eval arg('uz_max') != '')" name="/our_ipc_node/mpc/uz_min" value="$(eval -float(arg('uz_max')))" type="double"/>
+
+  <param if="$(eval arg('constraint_slack') != '')" name="/our_ipc_node/mpc/constraint_slack" value="$(arg constraint_slack)" type="double"/>
+  <param if="$(eval arg('expand_fix') != '')" name="/our_ipc_node/astar/expand_fix" value="$(arg expand_fix)" type="double"/>
+  <param if="$(eval arg('expand_dyn') != '')" name="/our_ipc_node/astar/expand_dyn" value="$(arg expand_dyn)" type="double"/>
+  <param if="$(eval arg('goal_reach_speed') != '')" name="/our_ipc_node/goal_reach_speed" value="$(arg goal_reach_speed)" type="double"/>
+  <param if="$(eval arg('path_dis') != '')" name="/our_ipc_node/fsm/path_dis" value="$(arg path_dis)" type="double"/>
+  <param if="$(eval arg('ref_dis') != '')" name="/our_ipc_node/fsm/ref_dis" value="$(arg ref_dis)" type="int"/>
+  <param if="$(eval arg('hold_timeout') != '')" name="/our_ipc_node/task_recovery/hold_timeout" value="$(arg hold_timeout)" type="double"/>
+  <param if="$(eval arg('settle_time') != '')" name="/our_ipc_node/task_recovery/settle_time" value="$(arg settle_time)" type="double"/>
+  <param if="$(eval arg('hold_radius') != '')" name="/our_ipc_node/task_recovery/hold_radius" value="$(arg hold_radius)" type="double"/>
+  <param if="$(eval arg('max_hold_entries') != '')" name="/our_ipc_node/task_recovery/max_hold_entries_per_goal" value="$(arg max_hold_entries)" type="int"/>
+  <param if="$(eval arg('takeover_wait_timeout') != '')" name="/ego_crazyswarm_bridge/takeover_wait_timeout" value="$(arg takeover_wait_timeout)" type="double"/>
+  <param if="$(eval arg('cache') != '')" name="/our_ipc_node/sfc_cache/enabled" value="$(arg cache)" type="bool"/>
+  <param if="$(eval arg('solver_debug'))" name="/our_ipc_node/mpc/strict_solver" value="false" type="bool"/>
+  <param if="$(eval arg('solver_debug'))" name="/our_ipc_node/mpc/solver_time_limit" value="0.5" type="double"/>
+  <param if="$(eval arg('strict_solver') != '')" name="/our_ipc_node/mpc/strict_solver" value="$(arg strict_solver)" type="bool"/>
+  <param if="$(eval arg('solver_time_limit') != '')" name="/our_ipc_node/mpc/solver_time_limit" value="$(arg solver_time_limit)" type="double"/>
+
+  <node if="$(arg rviz)" pkg="rviz" type="rviz" name="our_ipc_rviz" output="screen"
+        args="-d $(arg rviz_config)"/>
+
+  <node if="$(arg goal_bridge)" pkg="our_ipc_cf2_support" type="rviz_goal_bridge.py"
+        name="rviz_goal_bridge" output="screen"
+        args="--topic /rviz_goal --out /checked_frontend/goal --max-horizontal $(arg max_horizontal) --fence-xy $(arg fence_xy) --fence-z-min $(arg fence_z_min) --fence-z-max $(arg fence_z_max) --target-z $(arg target_z) --max-vertical $(arg max_vertical)"/>
+
+  <node if="$(arg record)" pkg="our_ipc_cf2_support" type="gate_session.py"
+        name="gate_session" output="screen" required="false"
+        args="--root $(arg session_root) --label $(arg session_label) --dir=$(arg session_dir)"/>
+</launch>

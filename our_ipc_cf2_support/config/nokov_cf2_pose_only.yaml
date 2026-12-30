@@ -1,0 +1,41 @@
+# Nokov 动捕 → ROS 位姿映射（cf2，pose-only，不发 TF）。
+
+rigid_bodies:
+  "1":
+    pose: cf2/pose
+    child_frame_id: cf2
+    parent_frame_id: world
+  # 当前 Nokov cf2 资产 ID 为 1；它与 Crazyflie 无线 ID 2 无关。
+  # Nokov资产ID与crazyflies.yaml的无线id=2是不同编号，不要求相等。
+  #   三处 YAML 必须保持一致（漏一处就会出现"单独调试正常、实飞没数据"）：
+  #     1) nokov_mocap_ws/src/mocap_nokov/config/mocap.yaml
+  #     2) ego-planner/src/ego_crazyswarm_bridge/config/nokov_cf2_pose_only.yaml
+  #     3) 本文件
+  #   动捕刚体删掉重建后 ID 会重排，用 nokov_id_probe.sh 复核后一起改。
+  "7":
+    pose: obstacle1/pose
+    child_frame_id: obstacle1
+    parent_frame_id: world
+  "8":
+    pose: obstacle2_1/pose
+    child_frame_id: obstacle2_1
+    parent_frame_id: world
+  "9":
+    pose: obstacle2_2/pose
+    child_frame_id: obstacle2_2
+    parent_frame_id: world
+  "10":
+    pose: obstacle3_1/pose
+    child_frame_id: obstacle3_1
+    parent_frame_id: world
+  "11":
+    pose: obstacle3_2/pose
+    child_frame_id: obstacle3_2
+    parent_frame_id: world
+  "12":
+    pose: obstacle3_3/pose
+    child_frame_id: obstacle3_3
+    parent_frame_id: world
+
+nokov_config:
+  server_address: "10.1.1.198"

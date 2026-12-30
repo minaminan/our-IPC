@@ -1,0 +1,59 @@
+# 阶段 5 场景配置（自动生成，勿手改；gen_scene_configs.py）
+# S4 窄通道 净宽 1.5 m（fix 两排圆柱 x∈[1.5,7.5] 步长 0.5，y=±1.0，r=0.25；起点 (0,0) 净空；目标 (9,0,1) 在通道末端外；建议 IPC_EXPAND_DYN=0.25，默认 0.5 下通道不可飞）
+map:
+  x_size: 20.0
+  y_size: 20.0
+  z_size: 5.0
+  resolution: 0.1
+  pub_freq: 1.0
+  random_seed: 609
+  clear_area:
+    x: [0.00]
+    y: [0.00]
+  clear_radius: [1.20]
+
+ground:
+  enable: true
+  visual_no_ground: true
+  z_size: 0.0
+
+cylinder:
+  num: 0
+  angle_resolution: 0.1
+  height_min: 4.0
+  height_max: 4.0
+  radius_min: 0.25
+  radius_max: 0.25
+  fix:
+    x: [1.50, 1.50, 2.00, 2.00, 2.50, 2.50, 3.00, 3.00, 3.50, 3.50, 4.00, 4.00, 4.50, 4.50, 5.00, 5.00, 5.50, 5.50, 6.00, 6.00, 6.50, 6.50, 7.00, 7.00, 7.50, 7.50]
+    y: [1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00, 1.00, -1.00]
+
+circle:
+  num: 0
+  height_min: 1.5
+  height_max: 4.0
+  radius_min: 0.5
+  radius_max: 0.7
+  thickness_min: 0.1
+  thickness_max: 0.1
+
+pillar:
+  num: 0
+  height_min: 1.5
+  height_max: 4.0
+  width_min: 0.5
+  width_max: 0.7
+  length_min: 0.5
+  length_max: 0.7
+
+spline:
+  num: 0
+  height_min: 4.0
+  height_max: 4.5
+  radius_min: 0.2
+  radius_max: 0.3
+  bending_rate: 0.5
+  width: 3.0
+  sample_t_reso: 0.05
+  sample_theta_reso: 0.5
+  max_branch_num: 10

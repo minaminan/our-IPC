@@ -1,0 +1,19 @@
+<launch>
+  <!-- Prop-off, DISARMED shadow ground check entry (no ARM, no obstacles, no deadline guard). -->
+  <arg name="param"      default="$(find our_ipc_cf2_support)/config/param_cf2_flight.yaml"/>
+  <arg name="hover_perc" default="0.3979"/>
+  <arg name="use_rviz"   default="false"/>
+
+  <include file="$(find our_ipc_cf2_support)/launch/cf2_flight_stack.launch">
+    <arg name="param"                    value="$(arg param)"/>
+    <arg name="hover_perc"               value="$(arg hover_perc)"/>
+    <arg name="shadow_mode"              value="true"/>
+    <arg name="arm_on_start"             value="false"/>
+    <arg name="entry_live"               value="false"/>
+    <arg name="obstacles"                value="none"/>
+    <arg name="use_rviz"                 value="$(arg use_rviz)"/>
+    <arg name="start_guard"              value="false"/>
+    <arg name="checked_frontend_enabled" value="false"/>
+    <arg name="task_phase"               value="F0_PROP_OFF_SHADOW"/>
+  </include>
+</launch>

@@ -1,0 +1,123 @@
+<launch>
+  <!-- Unified self-contained CF2.1 + Nokov + Crazyswarm + our-IPC CTBR flight stack. -->
+  <arg name="param"                    default="$(find our_ipc_cf2_support)/config/param_cf2_flight.yaml"/>
+  <arg name="hover_perc"               default="0.3979"/>
+  <arg name="shadow_mode"              default="true"/>
+  <arg name="arm_on_start"             default="false"/>
+  <arg name="entry_live"               default="false"/>
+  <arg name="obstacles"                default="none" doc="none | static | mocap"/>
+  <arg name="require_map"              default="$(eval arg('obstacles') != 'none')"/>
+  <arg name="use_rviz"                 default="false"/>
+  <arg name="log_dir"                  default="$(env HOME)/.ros/our_ipc_logs/cf2_flight"/>
+  <arg name="guard_log_dir"            default="$(env HOME)/.ros/our_ipc_logs/guard_logs"/>
+  <arg name="run_tag"                  default="cf2_ctbr_flight"/>
+  <arg name="goal_topic"               default="/checked_frontend/goal"/>
+  <arg name="task_phase"               default="F1_CTBR_FLIGHT"/>
+  <arg name="checked_frontend_enabled" default="true"/>
+
+  <!-- Module switches -->
+  <arg name="start_deadman"        default="true"/>
+  <arg name="start_mocap"          default="true"/>
+  <arg name="start_planner"        default="true"/>
+  <arg name="start_viz"            default="true"/>
+  <arg name="start_server"         default="true"/>
+  <arg name="start_bridge"         default="true"/>
+  <arg name="start_hover_observer" default="true"/>
+  <arg name="start_watchdog"       default="true"/>
+  <arg name="start_guard"          default="false"/>
+
+  <arg name="split_equilibrium"        default="true"/>
+  <arg name="preflight_diagnostics"    default="true"/>
+  <arg name="tracking_seconds"         default="40"/>
+  <arg name="airborne_seconds"         default="120"/>
+  <arg name="motion_capture_host_name" default="10.1.1.198"/>
+  <arg name="rigid_body"               default="cf2"/>
+  <arg name="cf_uri"                   default="radio://0/80/2M/E7E7E7E702"/>
+
+  <param name="/our_ipc/task_phase" value="$(arg task_phase)"/>
+  <param name="/checked_frontend/enabled" value="$(arg checked_frontend_enabled)" type="bool"/>
+
+  <!-- Deadman heartbeat -->
+  <node if="$(arg start_deadman)" name="deadman_pub" pkg="rostopic" type="rostopic"
+        output="screen"
+        args="pub -r 20 /ego_crazyswarm_bridge/deadman std_msgs/Bool 'data: true'"/>
+
+  <!-- Nokov mocap + /mocap/odom -->
+  <include if="$(arg start_mocap)" file="$(find our_ipc_cf2_support)/launch/nokov_odom.launch"/>
+
+  <!-- our_ipc_node planner (CTBR mode) -->
+  <include if="$(arg start_planner)" file="$(find our_ipc)/launch/our-ipc_cf2.launch">
+    <arg name="param"                         value="$(arg param)"/>
+    <arg name="attitude_out"                  value="/planning/attitude_cmd"/>
+    <arg name="bodyrate_reference"            value="false"/>
+    <arg name="bodyrate_feedback_topic"       value="/cf2/bodyrate_sent"/>
+    <arg name="task_hover_feedback_topic"     value="$(eval '/task_hover_observer/instantaneous' if arg('split_equilibrium') else '/our_ipc/task_hover_feedback')"/>
+    <arg name="task_hover_equilibrium_topic"  value="$(eval '/task_hover_observer/equilibrium' if arg('split_equilibrium') else '/our_ipc/task_hover_equilibrium')"/>
+    <arg name="goal_topic"                    value="$(arg goal_topic)"/>
+  </include>
+
+  <!-- Applied after planner YAML load so hover_perc stays aligned with bridge hold_thrust -->
+  <param if="$(arg start_planner)" name="/our_ipc_node/hover_perc"                    value="$(arg hover_perc)" type="double"/>
+  <param if="$(arg start_planner)" name="/our_ipc_node/log_dir"                       value="$(arg log_dir)"/>
+  <param if="$(arg start_planner)" name="/our_ipc_node/run_tag"                       value="$(arg run_tag)"/>
+  <param if="$(arg start_planner)" name="/our_ipc_node/task_safety/enabled"           value="true" type="bool"/>
+  <param if="$(arg start_planner)" name="/our_ipc_node/task_safety/require_map"       value="$(arg require_map)" type="bool"/>
+  <param if="$(arg start_planner)" name="/our_ipc_node/task_state/split_equilibrium"  value="$(arg split_equilibrium)" type="bool"/>
+  <param if="$(arg start_planner)" name="/our_ipc_node/task_state/diagnostics"        value="$(arg preflight_diagnostics)" type="bool"/>
+
+  <!-- Geofence + mesh + optional RViz -->
+  <include if="$(arg start_viz)" file="$(find our_ipc_cf2_support)/launch/viz.launch">
+    <arg name="rviz" value="$(arg use_rviz)"/>
+  </include>
+
+  <!-- Patched v27 crazyswarm_server (Nokov-only libmotioncapture) -->
+  <include if="$(arg start_server)" file="$(find our_ipc_cf2_support)/launch/cf2_server.launch">
+    <arg name="motion_capture_host_name" value="$(arg motion_capture_host_name)"/>
+    <arg name="rigid_body"               value="$(arg rigid_body)"/>
+    <arg name="cf_uri"                   value="$(arg cf_uri)"/>
+    <arg name="stabilizer_controller"    value="1"/>
+    <arg name="stab_mode_roll"           value="0"/>
+    <arg name="stab_mode_pitch"          value="0"/>
+    <arg name="stab_mode_yaw"            value="0"/>
+    <arg name="landing_diagnostics"      value="true"/>
+    <arg name="bodyrate_diagnostics"     value="false"/>
+    <arg name="arm_on_start"             value="$(arg arm_on_start)"/>
+    <arg name="entry_live"               value="$(arg entry_live)"/>
+  </include>
+
+  <!-- Patched v27 ego_crazyswarm_bridge -->
+  <include if="$(arg start_bridge)" file="$(find our_ipc_cf2_support)/launch/cf2_bridge.launch">
+    <arg name="mode"                     value="bodyrate"/>
+    <arg name="shadow_mode"              value="$(arg shadow_mode)"/>
+    <arg name="bodyrate_handoff_enabled" value="true"/>
+    <arg name="bodyrate_hold_thrust"     value="$(arg hover_perc)"/>
+    <arg name="bodyrate_safety_topic"    value="/our_ipc/bodyrate_safety"/>
+    <arg name="show_current_position"    value="true"/>
+  </include>
+
+  <!-- Obstacles (mocap or static; never both) -->
+  <include if="$(eval arg('obstacles') == 'mocap')"
+           file="$(find virtual_obstacle_publisher)/launch/mocap_obstacles.launch">
+    <arg name="config" value="$(find our_ipc_cf2_support)/config/mocap_obstacles_cf2.yaml"/>
+  </include>
+  <include if="$(eval arg('obstacles') == 'static')"
+           file="$(find virtual_obstacle_publisher)/launch/static_obstacles.launch">
+    <arg name="config" value="$(find our_ipc_cf2_support)/config/virtual_obstacle_cf2.yaml"/>
+  </include>
+
+  <!-- Hover observer -->
+  <node if="$(arg start_hover_observer)" pkg="our_ipc_cf2_support" type="task_hover_observer.py"
+        name="task_hover_observer" output="screen">
+    <param name="split_equilibrium" value="$(arg split_equilibrium)"/>
+    <remap from="~feedback" to="/our_ipc/task_hover_feedback"/>
+  </node>
+
+  <!-- Read-only landing reason watchdog -->
+  <node if="$(arg start_watchdog)" pkg="our_ipc_cf2_support" type="land_watchdog.py"
+        name="land_watchdog" output="screen"/>
+
+  <!-- Deadline guard (enabled in flight profiles) -->
+  <node if="$(arg start_guard)" pkg="our_ipc_cf2_support" type="f1_deadline_guard.py"
+        name="f1_deadline_guard" output="screen"
+        args="--execute --tracking-seconds $(arg tracking_seconds) --airborne-seconds $(arg airborne_seconds) --log-dir $(arg guard_log_dir)"/>
+</launch>

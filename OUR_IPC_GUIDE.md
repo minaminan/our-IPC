@@ -184,3 +184,4 @@ $$
 - **窄通道（宽度 1.0–1.2 m）路径不可行**：将 `astar_expand_dyn` 调小（如 `roslaunch our_ipc our-ipc.launch astar_expand_dyn:=0.25`）。
 - **静态环境频繁触发地图侵入重建**：保持 `sfc_cache_map_check:=false`（`param.yaml` 默认值）；动态/突发障碍场景使用 `param_avoid.yaml` 或传 `sfc_cache_map_check:=true`。
 - **编译时找不到 `backward.hpp`**：执行 `sudo apt-get install libdw-dev` 并将 `backward.hpp` 安装至 `/usr/include/`。
+- **更多实飞与标定排查**：见 [docs/REAL_FLIGHT_GUIDE.md](docs/REAL_FLIGHT_GUIDE.md)、[docs/CALIBRATION_GUIDE.md](docs/CALIBRATION_GUIDE.md) 与 [docs/KEY_ISSUES_AND_SOLUTIONS.md](docs/KEY_ISSUES_AND_SOLUTIONS.md)（涵盖 `crazyswarm_server` NatNet/Nokov 退出段错误、USB 链路 v23–v27 调度修复、`velocity_window`、`constraint_slack`、`sfc_cache/margin`、`quadrotor_msgs` MD5 等全部关键问题）。

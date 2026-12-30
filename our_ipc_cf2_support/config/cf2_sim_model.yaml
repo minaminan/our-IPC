@@ -1,0 +1,36 @@
+# Shared CF2 simulation model; selected baseline, not a new flight identification.
+simulation: true
+perfect_simu: false
+ctrl_delay: 0.0
+hover_perc: 0.42359
+plant:
+  mass_kg: 0.0453
+  hover_u: 0.42359
+  inertia:
+  - 1.5e-05
+  - 1.5e-05
+  - 2.8e-05
+  kf: 9.0e-10
+  km: 1.3e-11
+  arm_length: 0.046
+  prop_radius: 0.023
+  motor_time_constant: 0.02
+  max_rpm: 35000.0
+  min_rpm: 0.0
+  linear_drag_body:
+  - 0.0
+  - 0.0
+  - 0.0
+  quadratic_drag_coefficient: 0.1
+  wind_world_m_s:
+  - 0.0
+  - 0.0
+  - 0.0
+scenario_defaults:
+  rate_loop_gain: 50.0
+  command_delay_s: 0.0
+  state_delay_s: 0.0
+body_radius_m: 0.07
+
+# Thrust estimator consumes sensor_msgs/Imu body-frame specific force directly.
+imu_specific_force_body: true

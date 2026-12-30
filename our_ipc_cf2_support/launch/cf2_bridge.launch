@@ -1,0 +1,79 @@
+<launch>
+  <arg name="config"                   default="$(find our_ipc_cf2_support)/config/cf2_bridge_live.yaml"/>
+  <arg name="mode"                     default="bodyrate"/>
+  <arg name="bodyrate_handoff_enabled" default="false"/>
+  <arg name="bodyrate_hold_thrust"     default="0.3979"/>
+  <arg name="bodyrate_safety_topic"    default="/our_ipc/bodyrate_safety"/>
+  <arg name="shadow_mode"              default="true"/>
+  <arg name="require_deadman"          default="true"/>
+  <arg name="require_crazyswarm_tf"    default="true"/>
+  <arg name="cf_prefix"                default="/cf2"/>
+  <arg name="crazyswarm_server_node"   default="/crazyswarm_server"/>
+  <arg name="command_topic"            default="/planning/pos_cmd"/>
+  <arg name="odom_topic"               default="/mocap/odom"/>
+  <arg name="deadman_topic"            default="/ego_crazyswarm_bridge/deadman"/>
+
+  <arg name="show_current_position"    default="false"/>
+  <arg name="position_visualizer_name" default="ego_position_visualizer"/>
+
+  <arg name="show_goal_boundary"          default="true"/>
+  <arg name="goal_boundary_marker_topic"  default="/ego_crazyswarm_bridge/goal_boundary"/>
+  <arg name="goal_height"                 default="0.5"/>
+  <arg name="goal_boundary_margin"        default="0.2"/>
+
+  <!-- Runs the self-contained patched v27 ego_crazyswarm_bridge.py from our_ipc_cf2_support -->
+  <node pkg="our_ipc_cf2_support" type="ego_crazyswarm_bridge.py" name="ego_crazyswarm_bridge" output="screen">
+    <rosparam command="load" file="$(arg config)"/>
+    <param name="mode"                     value="$(arg mode)"/>
+    <param name="bodyrate_handoff_enabled" value="$(arg bodyrate_handoff_enabled)"/>
+    <param name="hold_thrust"              value="$(arg bodyrate_hold_thrust)"/>
+    <param name="bodyrate_safety_topic"    value="$(arg bodyrate_safety_topic)"/>
+    <param name="shadow_mode"              value="$(arg shadow_mode)"/>
+    <param name="require_deadman"          value="$(arg require_deadman)"/>
+    <param name="require_crazyswarm_tf"    value="$(arg require_crazyswarm_tf)"/>
+    <param name="cf_prefix"                value="$(arg cf_prefix)"/>
+    <param name="crazyswarm_server_node"   value="$(arg crazyswarm_server_node)"/>
+    <param name="command_topic"            value="$(arg command_topic)"/>
+    <param name="odom_topic"               value="$(arg odom_topic)"/>
+    <param name="deadman_topic"            value="$(arg deadman_topic)"/>
+  </node>
+
+  <node pkg="ego_crazyswarm_bridge" type="odom_position_marker.py" name="$(arg position_visualizer_name)"
+        output="screen" if="$(arg show_current_position)">
+    <param name="odom_topic"          value="$(arg odom_topic)"/>
+    <param name="marker_topic"        value="/ego_crazyswarm_bridge/current_position"/>
+    <param name="pose_topic"          value="/ego_crazyswarm_bridge/current_pose"/>
+    <param name="path_topic"          value="/ego_crazyswarm_bridge/current_path"/>
+    <param name="state_topic"         value="/ego_crazyswarm_bridge/state"/>
+    <param name="status_topic"        value="/ego_crazyswarm_bridge/status"/>
+    <param name="frame_id"            value="world"/>
+    <param name="z_offset"            value="0.20"/>
+    <param name="text_height"         value="0.18"/>
+    <param name="vehicle_scale"       value="0.18"/>
+    <param name="heading_length"      value="0.35"/>
+    <param name="heading_width"       value="0.045"/>
+    <param name="trail_width"         value="0.025"/>
+    <param name="trail_max_points"    value="400"/>
+    <param name="trail_max_age"       value="30.0"/>
+    <param name="trail_min_distance"  value="0.02"/>
+    <param name="lifetime"            value="0.75"/>
+    <param name="status_rate"         value="5.0"/>
+    <param name="status_z_offset"     value="0.45"/>
+    <param name="stale_timeout"       value="1.0"/>
+    <param name="publish_rate"        value="20.0"/>
+  </node>
+
+  <node pkg="ego_crazyswarm_bridge" type="goal_boundary_visualizer.py" name="goal_boundary_visualizer"
+        output="screen" if="$(arg show_goal_boundary)">
+    <param name="goal_topic"           value="/goal"/>
+    <param name="marker_topic"         value="$(arg goal_boundary_marker_topic)"/>
+    <param name="frame_id"             value="world"/>
+    <param name="planner_namespace"    value="/our_ipc_node"/>
+    <param name="goal_height"          value="$(arg goal_height)"/>
+    <param name="goal_boundary_margin" value="$(arg goal_boundary_margin)"/>
+    <rosparam param="fallback_min">[-3.8, -3.8, 0.20]</rosparam>
+    <rosparam param="fallback_max">[3.8, 3.8, 2.80]</rosparam>
+    <param name="publish_rate"         value="2.0"/>
+    <param name="lifetime"             value="1.5"/>
+  </node>
+</launch>

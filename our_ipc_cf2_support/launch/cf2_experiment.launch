@@ -1,0 +1,69 @@
+<launch>
+  <!-- Unified CF2/CTBR dynamics simulation experiment launcher (self-contained maps). -->
+  <arg name="scenario"          default="s3"/>
+  <arg name="group"             default="g01"/>
+  <arg name="planner_config"    default="$(find our_ipc_cf2_support)/config/cf2_g01_sim.yaml"/>
+  <arg name="experiment_config" default="$(find our_ipc_cf2_support)/config/cf2_experiment_overrides.yaml"/>
+  <arg name="protocol"          default="cf2_ctbr_v2"/>
+  <arg name="model_config"      default="$(find our_ipc_cf2_support)/config/cf2_sim_model.yaml"/>
+  <arg name="map_config"        default="$(eval find('our_ipc_cf2_support') + '/config/maps/' + {'s1':'open.yaml','s2':'forest_sparse_seed609.yaml','s3':'forest_dense_seed609.yaml','s4w10':'corridor_w10.yaml','s4w12':'corridor_w12.yaml','s4w15':'corridor_w15.yaml','s5':'open.yaml'}[arg('scenario')])"/>
+  <arg name="goal_x"            default="$(eval 9.0 if arg('scenario') == 's5' else (8.5 if arg('scenario').startswith('s4') else 0.0))"/>
+  <arg name="goal_y"            default="$(eval 0.0 if arg('scenario') == 's5' or arg('scenario').startswith('s4') else 9.0)"/>
+  <arg name="goal_z"            default="1.0"/>
+  <arg name="exit_after_reached" default="false"/>
+  <arg name="auto_goal"         default="true"/>
+  <arg name="planner_enabled"   default="true"/>
+  <arg name="use_rviz"          default="true"/>
+  <arg name="output_dir"        default=""/>
+  <arg name="thrust_scale"      default="1.0"/>
+  <arg name="cache_ttl"         default="0.5"/>
+  <arg name="force_period"      default="0.0"/>
+  <arg name="r_track"           default="0.05"/>
+  <arg name="monitor"           default="$(eval {'g00':0,'g10':0,'g01':0,'g11':1,'g1x':0,'aba':0,'abb':0,'abc':1,'abd':1}[arg('group')])"/>
+  <arg name="hover_esti"        default="false"/>
+  <arg name="tube_conservative" default="false"/>
+  <arg name="obs_dis"           default="2.0"/>
+  <arg name="obs_v"             default="0.5"/>
+
+  <include file="$(find our_ipc_cf2_support)/launch/cf2_g01_forest.launch">
+    <arg name="config"             value="$(arg planner_config)"/>
+    <arg name="model_config"       value="$(arg model_config)"/>
+    <arg name="map_config"         value="$(arg map_config)"/>
+    <arg name="use_map_renderer"   value="$(eval arg('scenario') != 's5')"/>
+    <arg name="planner_enabled"    value="$(arg planner_enabled)"/>
+    <arg name="exit_after_reached" value="$(arg exit_after_reached)"/>
+    <arg name="auto_goal"          value="$(arg auto_goal)"/>
+    <arg name="goal_x"             value="$(arg goal_x)"/>
+    <arg name="goal_y"             value="$(arg goal_y)"/>
+    <arg name="goal_z"             value="$(arg goal_z)"/>
+    <arg name="use_rviz"           value="$(arg use_rviz)"/>
+    <arg name="output_dir"         value="$(arg output_dir)"/>
+    <arg name="thrust_scale"       value="$(arg thrust_scale)"/>
+  </include>
+
+  <rosparam ns="our_ipc_node" file="$(arg experiment_config)"/>
+  <param name="/our_ipc_node/experiment_protocol" value="$(arg protocol)"/>
+  <param name="/our_ipc_node/run_tag"             value="cf2_$(arg scenario)_$(arg group)"/>
+  <param name="/our_ipc_node/sfc_cache/enabled"   value="$(eval arg('group') not in ['g00','g01'])"/>
+  <param name="/our_ipc_node/sfc_cache/ttl"       value="$(arg cache_ttl)"/>
+  <param name="/our_ipc_node/sfc_cache/force_period" value="$(arg force_period)"/>
+  <param name="/our_ipc_node/tracking/feedback"   value="$(eval arg('group') not in ['g00','g10'])"/>
+  <param name="/our_ipc_node/tracking/protection" value="$(eval arg('group') not in ['g00','g10'])"/>
+  <param name="/our_ipc_node/tube/enabled"        value="$(eval arg('group') in ['g11','abb','abd'])"/>
+  <param name="/our_ipc_node/tube/r_track"        value="$(arg r_track)"/>
+  <param name="/our_ipc_node/tube/monitor"        value="$(arg monitor)"/>
+  <param name="/our_ipc_node/hover_esti"          value="$(arg hover_esti)"/>
+  <param name="/our_ipc_node/tube/conservative"   value="$(arg tube_conservative)"/>
+
+  <group if="$(eval arg('scenario') == 's5')">
+    <include file="$(find our_ipc)/launch/fast_avoid.launch">
+      <arg name="obs_dis"            value="$(arg obs_dis)"/>
+      <arg name="obs_v"              value="$(arg obs_v)"/>
+      <arg name="odom_topic"         value="/cf2_g01/odom"/>
+      <arg name="map_topic"          value="/map_generator/global_cloud"/>
+      <arg name="publish_goal"       value="false"/>
+      <arg name="metric_accel_check" value="false"/>
+    </include>
+    <rosparam ns="fast_avoid" file="$(arg model_config)"/>
+  </group>
+</launch>

@@ -1,0 +1,46 @@
+<launch>
+  <!-- CF2 real-flight / ground-check launcher for our_ipc_node.
+       Default param file is the validated v20 CTBR configuration.
+       For slower bench checkout, pass:
+         param:=$(find our_ipc_cf2_support)/config/param_cf2_slow.yaml -->
+  <arg name="param" default="$(find our_ipc_cf2_support)/config/param_cf2_flight.yaml"/>
+  <arg name="attitude_out" default="/our_ipc/px4ctrl_unused"/>
+  <arg name="bodyrate_reference" default="false"/>
+  <arg name="bodyrate_hover_u" default=""/>
+  <arg name="bodyrate_feedback_topic" default="/cf2/bodyrate_sent"/>
+  <arg name="task_hover_feedback_topic" default="/our_ipc/task_hover_feedback"/>
+  <arg name="task_hover_equilibrium_topic" default="/our_ipc/task_hover_equilibrium"/>
+  <arg name="goal_topic" default="/goal"/>
+
+  <node pkg="our_ipc" type="our_ipc_node" name="our_ipc_node" output="screen">
+    <!-- publish topics -->
+    <remap from="cmd"                   to="/planning/pos_cmd"/>
+    <remap from="astar_path"            to="/astar/path"/>
+    <remap from="grid_map"              to="/astar/grid_map"/>
+    <remap from="sfc"                   to="/mkr_arr"/>
+    <remap from="mpc_path"              to="/mpc/path"/>
+    <remap from="px4ctrl"               to="$(arg attitude_out)"/>
+    <remap from="goal_pub"              to="/mpc/goal"/>
+    <remap from="task_ctbr_status"      to="/our_ipc/task_ctbr_status"/>
+    <remap from="task_preflight_status" to="/our_ipc/task_preflight_status"/>
+    <remap from="bodyrate_safety"       to="/our_ipc/bodyrate_safety"/>
+
+    <!-- subscribe topics -->
+    <remap from="local_pc"               to="/obstacles/world_cloud"/>
+    <remap from="odom"                   to="/mocap/odom"/>
+    <remap from="imu"                    to="/our_ipc/imu_unused"/>
+    <remap from="goal"                   to="$(arg goal_topic)"/>
+    <remap from="rc_in"                  to="/our_ipc/rc_in"/>
+    <remap from="bridge_state"           to="/ego_crazyswarm_bridge/state"/>
+    <remap from="bridge_status"          to="/ego_crazyswarm_bridge/status"/>
+    <remap from="bodyrate_feedback"      to="$(arg bodyrate_feedback_topic)"/>
+    <remap from="task_hover_feedback"    to="$(arg task_hover_feedback_topic)"/>
+    <remap from="task_hover_equilibrium" to="$(arg task_hover_equilibrium_topic)"/>
+
+    <rosparam command="load" file="$(arg param)"/>
+    <param name="bodyrate/reference_outer_loop" value="$(arg bodyrate_reference)"/>
+    <param if="$(arg bodyrate_reference)" name="cmd_publish_predicted" value="false"/>
+    <param if="$(arg bodyrate_reference)" name="ctrl_delay" value="0.0"/>
+    <param unless="$(eval arg('bodyrate_hover_u') == '')" name="bodyrate/hover_u" value="$(arg bodyrate_hover_u)"/>
+  </node>
+</launch>

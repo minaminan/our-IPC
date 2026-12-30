@@ -1,0 +1,89 @@
+<launch>
+  <arg name="entry_live"               default="false"/>
+  <arg name="motion_capture_host_name" default="10.1.1.198"/>
+  <arg name="motion_capture_type"      default="nokov"/>
+  <arg name="send_position_only"       default="false"/>
+  <arg name="stabilizer_controller"    default="1"/>
+  <arg name="stab_mode_roll"           default="0"/>
+  <arg name="stab_mode_pitch"          default="0"/>
+  <arg name="stab_mode_yaw"            default="0"/>
+  <arg name="rigid_body"               default="cf2"/>
+  <arg name="cf_uri"                   default="radio://0/80/2M/E7E7E7E702"/>
+  <arg name="bodyrate_diagnostics"     default="false"/>
+  <arg name="landing_diagnostics"      default="false"/>
+  <arg name="arm_on_start"             default="false"/>
+
+  <rosparam command="load" file="$(find crazyswarm)/launch/crazyflieTypes.yaml"/>
+  <rosparam command="load" file="$(find our_ipc_cf2_support)/config/crazyflies.yaml"/>
+
+  <node pkg="crazyswarm" type="crazyswarm_server" name="crazyswarm_server" output="screen"
+        launch-prefix="$(find our_ipc_cf2_support)/ctbr_runtime/run_ctbr_server.sh $(arg arm_on_start)">
+    <env name="CF_URI" value="$(arg cf_uri)"/>
+    <env name="NOKOV_SERVER_IP" value="$(arg motion_capture_host_name)"/>
+    <env name="NOKOV_RIGID_BODY" value="$(arg rigid_body)"/>
+    <rosparam subst_value="true">
+      genericLogTopics: ["log1", "hover"]
+      genericLogTopicFrequencies: [50, 50]
+      genericLogTopic_log1_Variables: ["stateEstimate.x", "stateEstimate.y", "stateEstimate.z"]
+      genericLogTopic_hover_Variables: ["stabilizer.thrust", "motor.m1req", "motor.m2req", "motor.m3req", "motor.m4req", "pm.vbatMV", "stateEstimate.vz"]
+      firmwareParams:
+        commander:
+          enHighLevel: 1
+        stabilizer:
+          estimator: 2
+          controller: $(arg stabilizer_controller)
+        flightmode:
+          stabModeRoll: $(arg stab_mode_roll)
+          stabModePitch: $(arg stab_mode_pitch)
+          stabModeYaw: $(arg stab_mode_yaw)
+        ring:
+          effect: 16
+          solidBlue: 255
+          solidGreen: 0
+          solidRed: 0
+          headlightEnable: 0
+        locSrv:
+          extPosStdDev: 1e-3
+          extQuatStdDev: 0.5e-1
+        kalman:
+          resetEstimation: 1
+      bodyrate_max_thrust: 1.0
+      bodyrate_thrust_exponent: 2.0
+      bodyrate_command_timeout: 0.15
+      bodyrate_roll_sign: 1.0
+      bodyrate_pitch_sign: -1.0
+      bodyrate_yaw_sign: -1.0
+      bodyrate_raw_max: 60000
+      motion_capture_type: "$(arg motion_capture_type)"
+      object_tracking_type: "motionCapture"
+      save_point_clouds: "/dev/null"
+      print_latency: false
+      write_csvs: false
+      force_no_cache: false
+      enable_parameters: true
+      enable_logging: true
+      enable_logging_pose: false
+    </rosparam>
+
+    <rosparam if="$(arg bodyrate_diagnostics)">
+      genericLogTopics: ["log1", "hover", "rate_diag", "attitude_diag", "landing_diag"]
+      genericLogTopicFrequencies: [50, 50, 100, 100, 50]
+      genericLogTopic_rate_diag_Variables: ["controller.rollRate", "controller.pitchRate", "controller.yawRate", "gyro.x", "gyro.y", "gyro.z"]
+      genericLogTopic_attitude_diag_Variables: ["stabilizer.roll", "stabilizer.pitch", "stabilizer.yaw", "pid_rate.roll_outI", "pid_rate.pitch_outI", "pid_rate.yaw_outI"]
+      genericLogTopic_landing_diag_Variables: ["ctrltarget.z", "ctrltarget.vz", "stateEstimate.z", "stateEstimate.vz", "stabilizer.thrust", "supervisor.info", "stateEstimate.yaw"]
+    </rosparam>
+
+    <rosparam if="$(eval arg('landing_diagnostics') and not arg('bodyrate_diagnostics'))">
+      genericLogTopics: ["log1", "hover", "landing_diag"]
+      genericLogTopicFrequencies: [200, 50, 100]
+      genericLogTopic_landing_diag_Variables: ["ctrltarget.z", "ctrltarget.vz", "stateEstimate.z", "stateEstimate.vz", "stabilizer.thrust", "supervisor.info", "stateEstimate.yaw"]
+    </rosparam>
+
+    <param name="motion_capture_host_name" value="$(arg motion_capture_host_name)"/>
+    <param name="send_position_only" value="$(arg send_position_only)"/>
+    <param name="bodyrate_entry_live_enabled" value="$(arg entry_live)" type="bool"/>
+    <param name="firmwareParams/flightmode/althold" value="0" type="int"/>
+    <param name="firmwareParams/flightmode/poshold" value="0" type="int"/>
+    <param name="firmwareParams/flightmode/posSet" value="0" type="int"/>
+  </node>
+</launch>

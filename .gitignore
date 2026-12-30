@@ -5,12 +5,19 @@ logs/
 Testing/
 .catkin_workspace
 
+# Patched CTBR real-flight runtime build artifacts
+our_ipc_cf2_support/ctbr_runtime/build/
+our_ipc_cf2_support/ctbr_runtime/crazyswarm_server
+
 # Runtime logs, rosbags, and temporary outputs
 *.bag
 *.bag.active
 *.log
 *.tmp
 *.csv
+gate_sessions/
+ipc_logs/
+our_ipc_logs/
 
 # Python / C++ build caches
 **/__pycache__/
