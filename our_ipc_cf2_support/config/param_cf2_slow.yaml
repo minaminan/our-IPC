@@ -21,7 +21,7 @@
 #   降速后欧氏余量更大 —— √(0.309²×2 + 0.206²) = 0.50 < 0.85 ✓，√3×0.721 = 1.25 < 1.30 ✓
 #
 # 用法：
-#   roslaunch ipc our-ipc_cf2.launch param:=$(rospack find ipc)/config/param_cf2_slow.yaml
+#   roslaunch our_ipc our-ipc_cf2.launch param:=$(rospack find our_ipc_cf2_support)/config/param_cf2_slow.yaml
 #   回到正常档：不传 param 参数（默认就是 param_cf2.yaml）
 #--------------------------------------------------------------------------------------------------------#
 simulation:    false     # 必须 false：启用 RC FSM；true 会一启动就强制 Command

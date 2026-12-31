@@ -41,6 +41,7 @@ catkin_install_python(PROGRAMS
   scripts/analyze_cf2_g01.py
   scripts/analyze_run.py
   scripts/calibrate_r_track.py
+  scripts/disturbance_test.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION}
 )
 
@@ -57,6 +58,8 @@ install(PROGRAMS
   ctbr_runtime/run_ctbr_server.sh
   scripts/cf_arm_mocap_wrapper.sh
   scripts/nokov_id_probe.sh
+  scripts/run_sim_one.sh
+  scripts/demo_sim.sh
   DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION}/scripts
 )
 

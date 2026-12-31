@@ -139,6 +139,7 @@ def expand(targets):
     files = []
     for target in targets:
         if os.path.isdir(target):
+            files.extend(sorted(glob.glob(os.path.join(target, 'our_ipc_logs', '*.csv'))))
             files.extend(sorted(glob.glob(os.path.join(target, 'ipc_logs', '*.csv'))))
         else:
             files.extend(sorted(glob.glob(target)))

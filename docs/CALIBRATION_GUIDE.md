@@ -152,6 +152,7 @@ High-level hover (`controller=1`, **no takeover**, **no goal**):
    ```
 3. **Important rules**:
    - The MPC→CTBR path reads top-level **`hover_perc`** (and bridge reads **`hold_thrust`**). Both MUST match (currently **`0.3979`**). `bodyrate/hover_u` is unused by MPC.
+   - Because `cf2_flight_stack.launch` overrides `/our_ipc_node/hover_perc` and bridge `hold_thrust` from `$(arg hover_perc)`, after changing `hover_perc` in YAML also pass `hover_perc:=<new>` when launching `cf2_paper_flight.launch` / `cf2_gate_interactive.launch` / `cf2_ground_check.launch` (or update the launch default).
    - Thrust scales quadratically with raw PWM:
      $$\text{raw} = 60000\sqrt{u}\quad\Longleftrightarrow\quad u = \left(\frac{\text{raw}}{60000}\right)^2$$
    - At least **3 valid 5 s windows** in the same 50 mV battery band are required for a candidate.

@@ -6,7 +6,7 @@
   <arg name="experiment_config" default="$(find our_ipc_cf2_support)/config/cf2_experiment_overrides.yaml"/>
   <arg name="protocol"          default="cf2_ctbr_v2"/>
   <arg name="model_config"      default="$(find our_ipc_cf2_support)/config/cf2_sim_model.yaml"/>
-  <arg name="map_config"        default="$(eval find('our_ipc_cf2_support') + '/config/maps/' + {'s1':'open.yaml','s2':'forest_sparse_seed609.yaml','s3':'forest_dense_seed609.yaml','s4w10':'corridor_w10.yaml','s4w12':'corridor_w12.yaml','s4w15':'corridor_w15.yaml','s5':'open.yaml'}[arg('scenario')])"/>
+  <arg name="map_config"        default="$(eval find('our_ipc_cf2_support') + '/config/maps/' + {'s1':'open.yaml','s2':'forest_sparse_seed609.yaml','s3':'forest_dense_seed609.yaml','s3_624':'forest_dense_seed624.yaml','s3_625':'forest_dense_seed625.yaml','s3_626':'forest_dense_seed626.yaml','s4w10':'corridor_w10.yaml','s4w12':'corridor_w12.yaml','s4w15':'corridor_w15.yaml','s5':'open.yaml'}[arg('scenario')])"/>
   <arg name="goal_x"            default="$(eval 9.0 if arg('scenario') == 's5' else (8.5 if arg('scenario').startswith('s4') else 0.0))"/>
   <arg name="goal_y"            default="$(eval 0.0 if arg('scenario') == 's5' or arg('scenario').startswith('s4') else 9.0)"/>
   <arg name="goal_z"            default="1.0"/>
@@ -37,6 +37,14 @@
   <arg name="ux_max"            default=""/>
   <arg name="uy_max"            default=""/>
   <arg name="uz_max"            default=""/>
+  <!-- Optional paper-core (M3/M5/M6) & tracking overrides (empty = keep cf2_ctbr_v2 defaults) -->
+  <arg name="tracking_kR"              default=""/>
+  <arg name="consistent_speed_budget"  default=""/>
+  <arg name="enforce_reference_window" default=""/>
+  <arg name="align_previous_plan"      default=""/>
+  <arg name="delay_accounting"         default=""/>
+  <arg name="feasibility_epsilon"      default=""/>
+  <arg name="sfc_map_check"            default=""/>
 
   <include file="$(find our_ipc_cf2_support)/launch/cf2_g01_forest.launch">
     <arg name="config"             value="$(arg planner_config)"/>
@@ -136,6 +144,15 @@
   <param if="$(eval arg('ux_max') != '')" name="/our_ipc_node/mpc/ux_min" value="$(eval -float(arg('ux_max')))" type="double"/>
   <param if="$(eval arg('uy_max') != '')" name="/our_ipc_node/mpc/uy_min" value="$(eval -float(arg('uy_max')))" type="double"/>
   <param if="$(eval arg('uz_max') != '')" name="/our_ipc_node/mpc/uz_min" value="$(eval -float(arg('uz_max')))" type="double"/>
+
+  <!-- Optional paper-core (M3/M5/M6) & tracking overrides -->
+  <param if="$(eval arg('tracking_kR') != '')"              name="/our_ipc_node/tracking/kR"                    value="$(arg tracking_kR)"              type="double"/>
+  <param if="$(eval arg('consistent_speed_budget') != '')"  name="/our_ipc_node/tube/consistent_speed_budget"   value="$(arg consistent_speed_budget)"  type="bool"/>
+  <param if="$(eval arg('enforce_reference_window') != '')" name="/our_ipc_node/tube/enforce_reference_window"  value="$(arg enforce_reference_window)" type="bool"/>
+  <param if="$(eval arg('align_previous_plan') != '')"      name="/our_ipc_node/consistency/align_previous_plan" value="$(arg align_previous_plan)"     type="bool"/>
+  <param if="$(eval arg('delay_accounting') != '')"         name="/our_ipc_node/tube/delay_accounting"          value="$(arg delay_accounting)"         type="string"/>
+  <param if="$(eval arg('feasibility_epsilon') != '')"      name="/our_ipc_node/tube/feasibility_epsilon"       value="$(arg feasibility_epsilon)"      type="double"/>
+  <param if="$(eval arg('sfc_map_check') != '')"            name="/our_ipc_node/sfc_cache/map_check"            value="$(arg sfc_map_check)"            type="bool"/>
 
   <group if="$(eval arg('scenario') == 's5')">
     <include file="$(find our_ipc)/launch/fast_avoid.launch">

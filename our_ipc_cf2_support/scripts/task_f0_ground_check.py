@@ -17,8 +17,9 @@ import yaml
 QUIET_TOPICS=['/planning/pos_cmd','/planning/attitude_cmd','/cf2/cmd_bodyrate',
               '/cf2/cmd_position','/cf2/cmd_full_state','/cf2/cmd_stop',
               '/our_ipc/task_hover_feedback','/our_ipc/bodyrate_safety',
-              '/task_hover_observer/instantaneous','/task_hover_observer/equilibrium']
-PERIODS_MS=[50,50,50]  # The real server config stores milliseconds: 20 Hz.
+              '/task_hover_observer/instantaneous','/task_hover_observer/equilibrium',
+              '/checked_frontend/goal']
+PERIODS_MS=[200,50,100]  # v20 server config stores milliseconds: log1=5Hz, hover=20Hz, landing_diag=10Hz.
 
 
 def stream_stats(rows,duration):
@@ -62,10 +63,9 @@ def split_wiring_checks(graph):
             ('/our_ipc/task_preflight_status','/our_ipc_node'),('/our_ipc/bodyrate_safety','/our_ipc_node')]:
         checks['split_publisher:'+topic]=publishers.get(topic)==[owner]
     for topic in ['/task_hover_observer/instantaneous','/task_hover_observer/equilibrium',
-            '/cf2/cmd_bodyrate','/our_ipc/rc_in','/f1_stationary/goal_unused']:
+            '/cf2/bodyrate_sent','/our_ipc/rc_in','/checked_frontend/goal']:
         checks['split_ipc_subscriber:'+topic]='/our_ipc_node' in subscribers.get(topic,[])
     checks['split_legacy_not_model_input']='/our_ipc_node' not in subscribers.get('/our_ipc/task_hover_feedback',[])
-    checks['split_no_goal_publisher']=not publishers.get('/f1_stationary/goal_unused')
     checks['split_safety_to_bridge']='/ego_crazyswarm_bridge' in subscribers.get('/our_ipc/bodyrate_safety',[])
     return checks
 
@@ -73,6 +73,9 @@ def split_wiring_checks(graph):
 def evaluate(records,duration,params,graph,candidate):
     stats={topic:stream_stats(rows,duration) for topic,rows in records.items()}
     ipc=params['ipc'];bridge=params['bridge'];server=params['server']
+    cand_cache=candidate.get('sfc_cache',{}).get('enabled',False)
+    cand_tube=candidate.get('tube',{}).get('enabled',False)
+    cand_mon=candidate.get('tube',{}).get('monitor',0)
     checks=dict(candidate_parameters=subset(candidate,ipc),
         wall_clock=params.get('use_sim_time',False) is False,
         ground_phase=params.get('phase')=='F0_PROP_OFF_SHADOW',
@@ -82,8 +85,8 @@ def evaluate(records,duration,params,graph,candidate):
         handoff=bridge.get('bodyrate_handoff_enabled') is True,
         fixed_heading=ipc.get('task_state',{}).get('fixed_heading') is True,
         hard_gates=ipc.get('task_safety',{}).get('enabled') is True and ipc.get('task_recovery',{}).get('enabled') is True,
-        cache_tube_monitor_off=ipc.get('sfc_cache',{}).get('enabled') is False and
-            ipc.get('tube',{}).get('enabled') is False and ipc.get('tube',{}).get('monitor')==0,
+        cache_tube_monitor_match=ipc.get('sfc_cache',{}).get('enabled') is cand_cache and
+            ipc.get('tube',{}).get('enabled') is cand_tube and ipc.get('tube',{}).get('monitor')==cand_mon,
         common_hover=ipc.get('hover_perc')==bridge.get('hold_thrust'),
         server_mapping=server.get('bodyrate_raw_max')==60000 and server.get('bodyrate_thrust_exponent')==2. and
             server.get('bodyrate_max_thrust')==1. and server.get('bodyrate_pitch_sign')==-1. and
@@ -97,8 +100,8 @@ def evaluate(records,duration,params,graph,candidate):
     firmware=server.get('firmwareParams',{})
     checks['firmware_rate_configuration']=firmware.get('stabilizer',{}).get('controller')==1 and all(
         firmware.get('flightmode',{}).get(k)==0 for k in ['stabModeRoll','stabModePitch','stabModeYaw'])
-    for topic,min_hz,max_gap in [('/mocap/odom',90.,.05),('/cf2/log1',16.,.80),
-            ('/cf2/hover',16.,.15),('/cf2/landing_diag',16.,.35),
+    for topic,min_hz,max_gap in [('/mocap/odom',90.,.05),('/cf2/log1',3.5,.80),
+            ('/cf2/hover',16.,.15),('/cf2/landing_diag',7.5,.35),
             ('/ego_crazyswarm_bridge/status',4.,.60),('/ego_crazyswarm_bridge/deadman',16.,.30),
             ('/our_ipc/rc_in',16.,.15),('/task_hover_observer/status',8.,.30)]:
         checks['stream:'+topic]=stats[topic]['observed_hz']>=min_hz and stats[topic]['maximum_silence_s']<=max_gap
@@ -154,13 +157,17 @@ def evaluate(records,duration,params,graph,candidate):
 
 
 def main():
+    default_candidate=Path(__file__).resolve().parent.parent/'config'/'param_cf2_flight.yaml'
+    default_output=Path.home()/'.ros'/'our_ipc_logs'/'ground_checks'/('f0_'+time.strftime('%Y%m%d_%H%M%S'))
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output',type=Path,required=True)
-    parser.add_argument('--candidate',type=Path,required=True)
+    parser.add_argument('--output',type=Path,default=default_output)
+    parser.add_argument('--candidate',type=Path,default=default_candidate)
     parser.add_argument('--duration',type=float,default=30.)
     args=parser.parse_args()
     if not 10<=args.duration<=60:parser.error('duration must be 10..60 seconds')
     candidate=yaml.safe_load(args.candidate.read_text())
+    # Launch overrides log_dir/run_tag; do not fail subset check on empty YAML placeholder.
+    candidate.pop('log_dir',None);candidate.pop('run_tag',None)
     import rosgraph
     import rospy
     from crazyswarm.msg import GenericLogData

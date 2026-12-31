@@ -59,6 +59,7 @@ rosrun our_ipc_cf2_support analyze_cf2_g01.py /tmp/cf2_s3_g11
 | `s1` | `open.yaml`（空场） | `(0, 9, 1)` |
 | `s2` | `forest_sparse_seed609.yaml`（稀疏林地） | `(0, 9, 1)` |
 | `s3` | `forest_dense_seed609.yaml`（稠密林地） | `(0, 9, 1)` |
+| `s3_624` / `s3_625` / `s3_626` | `forest_dense_seed624/625/626.yaml`（论文核心表 1 三张固定密林图） | `(0, 9, 1)` |
 | `s4w10` | `corridor_w10.yaml`（1.0 m 窄通道） | `(8.5, 0, 1)` |
 | `s4w12` | `corridor_w12.yaml`（1.2 m 窄通道） | `(8.5, 0, 1)` |
 | `s4w15` | `corridor_w15.yaml`（1.5 m 窄通道） | `(8.5, 0, 1)` |
@@ -87,6 +88,17 @@ roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch \
 roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch \
   scenario:=s3 group:=g11 path_dis:=0.07 vx_max:=0.8 vy_max:=0.8 \
   ax_max:=1.0 ay_max:=1.0 ux_max:=2.0 uy_max:=2.0
+```
+
+### 复现论文核心表 1（`20261111_paper_core_v1`：`seed624/625/626` + M3/预算/监控）
+
+```bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch \
+  scenario:=s3_624 group:=abd \
+  tracking_kR:=3.5 consistent_speed_budget:=true enforce_reference_window:=true \
+  align_previous_plan:=true delay_accounting:=residual sfc_map_check:=false \
+  use_rviz:=false exit_after_reached:=true output_dir:=/tmp/paper_s3_624_abd
 ```
 
 ---
@@ -192,7 +204,30 @@ roslaunch our_ipc fast_avoid.launch
 
 ---
 
-## 5. 运行单元测试
+## 5. 一键对比脚本与抗扰测试
+
+### 成对消融对比（自动运行并打印指标对照表）
+
+```bash
+# 模式可选：corridor | forest | forest_v1 | avoid（第 2 参数为独立端口）
+bash /home/nan/planning/IPC_ws/src/our-IPC/our_ipc_cf2_support/scripts/demo_sim.sh corridor 11390
+bash /home/nan/planning/IPC_ws/src/our-IPC/our_ipc_cf2_support/scripts/demo_sim.sh forest   11390
+bash /home/nan/planning/IPC_ws/src/our-IPC/our_ipc_cf2_support/scripts/demo_sim.sh avoid    11390
+```
+
+### 悬停抗扰脉冲测试（向 `/so3_quadrotor/disturbance` 注入力矩脉冲）
+
+仿真器与 `our-ipc.launch` 运行并悬停后，另开终端执行：
+
+```bash
+source /home/nan/planning/IPC_ws/devel/setup.bash
+export ROS_MASTER_URI=http://localhost:11341
+rosrun our_ipc_cf2_support disturbance_test.py /tmp/dist_test 0.2 0.15 x
+```
+
+---
+
+## 6. 运行单元测试
 
 ### C++ 单元测试（10/10）
 
@@ -210,7 +245,7 @@ python3 -m unittest discover -s $(rospack find our_ipc_cf2_support)/test -v
 
 ---
 
-## 6. 与旧文档对照（原 `ipc` / `ipc_cf2_support` 已重命名）
+## 7. 与旧文档对照（原 `ipc` / `ipc_cf2_support` 已重命名）
 
 如果你参考的是 [paper_drafts](file:///home/nan/planning/IPC_ws/paper_drafts) 里的旧笔记，请注意包名与启动文件名已统一为：
 - `ipc` → `our_ipc`

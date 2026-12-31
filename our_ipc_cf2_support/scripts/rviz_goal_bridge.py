@@ -12,7 +12,7 @@ absolute pose to the offset form the gates expect, and only then publishes to
                                          |
                                     rviz_goal_bridge  (gates below)
                                          |
-                                    /checked_frontend/goal  ->  ipc_node
+                                    /checked_frontend/goal  ->  our_ipc_node
 
 Gates copied verbatim from `checked_frontend_goal.py` (`evaluate_goal`):
 
@@ -105,7 +105,7 @@ def main():
     ap.add_argument('--topic', default='/rviz_goal',
                     help='RViz goal topic (PoseStamped, world frame)')
     ap.add_argument('--out', default='/checked_frontend/goal',
-                    help='topic ipc_node actually subscribes to')
+                    help='topic our_ipc_node actually subscribes to')
     ap.add_argument('--max-horizontal', type=float, default=2.5,
                     help='max |target-odom|_xy per goal; 2.0 was too tight once '
                          'the multi-box layout needed ~2 m detours')
@@ -182,7 +182,7 @@ def main():
     enabled = rospy.get_param('/checked_frontend/enabled', False)
     if not enabled:
         rospy.logerr('[rviz_goal_bridge] /checked_frontend/enabled is false -- '
-                     'ipc_node will not consume the goal. Start the flight profile, '
+                     'our_ipc_node will not consume the goal. Start the flight profile, '
                      'not the ground profile.')
 
     rospy.loginfo('[rviz_goal_bridge] %s -> %s (max horizontal %.2f m, z clamp %.2f)',

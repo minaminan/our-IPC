@@ -134,11 +134,14 @@ ctest --output-on-failure
 ```bash
 source /home/nan/planning/IPC_ws/devel/setup.bash
 
-# 带 RViz（场景 s1/s2/s3/s4w10/s4w12/s4w15/s5，组别 g00/g10/g01/g11/aba-abd）
+# 带 RViz（场景 s1/s2/s3/s3_624..626/s4w10..15/s5，组别 g00/g10/g01/g11/aba-abd）
 roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch scenario:=s3 group:=g11
 
 # 默认室内配置仅 0.30 m/s；想飞更快可加 cruise_speed:=1.0（或 1.5）
 roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch scenario:=s3 group:=g11 cruise_speed:=1.0
+
+# 一键成对消融对比（corridor / forest / forest_v1 / avoid）
+bash /home/nan/planning/IPC_ws/src/our-IPC/our_ipc_cf2_support/scripts/demo_sim.sh corridor 11390
 
 # 无头运行并自动退出 + 保存结果
 roslaunch --port=11341 our_ipc_cf2_support cf2_experiment.launch \

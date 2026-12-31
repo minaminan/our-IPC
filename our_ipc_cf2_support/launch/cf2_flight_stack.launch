@@ -6,7 +6,10 @@
   <arg name="arm_on_start"             default="false"/>
   <arg name="entry_live"               default="false"/>
   <arg name="obstacles"                default="none" doc="none | static | mocap"/>
-  <arg name="require_map"              default="$(eval arg('obstacles') != 'none')"/>
+  <!-- Keep require_map=false to match validated v20 common.launch: static_obstacles
+       latches /obstacles/world_cloud once (stale after 0.5 s) and mocap_obstacles can
+       briefly pause. Override require_map:=true only when streaming high-rate maps. -->
+  <arg name="require_map"              default="false"/>
   <arg name="use_rviz"                 default="false"/>
   <arg name="log_dir"                  default="$(env HOME)/.ros/our_ipc_logs/cf2_flight"/>
   <arg name="guard_log_dir"            default="$(env HOME)/.ros/our_ipc_logs/guard_logs"/>
