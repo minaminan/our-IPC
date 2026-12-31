@@ -1,6 +1,6 @@
 # Key Issues Encountered & Verified Solutions
 
-Consolidated engineering record of the 13 critical simulation and real-flight issues encountered during development of `our-IPC` (event-triggered SFC reuse + attitude feedback + CTBR + CF2.1 hardware stack) and their verified fixes.
+Consolidated engineering record of the 14 critical simulation and real-flight issues encountered during development of `our-IPC` (event-triggered SFC reuse + attitude feedback + CTBR + CF2.1 hardware stack) and their verified fixes.
 
 ---
 
@@ -142,3 +142,15 @@ Consolidated engineering record of the 13 critical simulation and real-flight is
   - Kept `profile_mode_ == true` (CF2 simulation) behavior unchanged to preserve delay simulation and clock discontinuity fault checks.
   - For `!profile_mode_`, caught up missed 1 ms substeps (`steps = std::min(100, std::max(0, int(std::floor(elapsed / step + 1e-6))))`, resyncing `integration_time_` if `elapsed < 0 || elapsed > 0.10`) and gated command consumption on `const ros::Time cmd_clock = profile_mode_ ? integration_time_ : callback_now;`.
 - **Result**: Eliminated the artificial growing CTBR delay and kept physics running at `1.0x` real-time even after long RViz idle waits or extended post-arrival hovers.
+
+---
+
+## 14. Generic CTBR Simulation (`param.yaml`) Missing `mpc_sim_failure_brake` & `R_u: 0.0` OSQP Spikes Causing Forest Coast-Away Drift
+- **Symptom**: Even after fixing Issue 13 (`so3_quadrotor` clock drift), a forest `map_rc.launch` run (`run_20261231_153008.csv`) drifted off-course below ground (`x = 43.58 m`, `z = -15.13 m`) after clicking a low RViz goal `(10.263, 0.737, 0.500)`.
+- **Root Cause**: During migration, `map_rc.launch` switched from `use_bodyrate: false` (SO3 position loop) to `use_bodyrate: true` (pure CTBR) and `param.yaml` enabled `strict_solver: true`, without bringing over the paired CTBR settings from `cf2_g01_sim.yaml`:
+  1. `mpc/R_u: 0.0` with unlimited OSQP solve time under `strict_solver: true` produced `21–65 ms` solver stalls right after takeoff, pushing the drone into an inflated obstacle cell (`start point in obstacle`) and triggering transient `mpc_ok = 0`.
+  2. Without `mpc_sim_failure_brake: true`, `planner.cpp` fell back to `a_optimal = 0` after 10 failed ticks, commanding pure hover thrust (`0.70`) with **zero velocity braking** — the drone coasted at `v = (1.68, 0.40, -1.42) m/s` below `sfc_box_z_min = -0.5 m`, where EMVP failed every tick and MPC could never recover.
+- **Solution**:
+  - Updated the `sim_failure_brake_` branch in `our-IPC/src/planner.cpp` to clamp braking acceleration/jerk using `mpc_->MotionBounds()` (preserving bit-identical CF2 caps `±0.6 / ±1.2` while letting `param.yaml` brake cleanly within `[-3,-3,-3]..[3,3,2.5]` m/s² and `±10` m/s³) and enforce `sim_brake_z_ = std::max(0.5, odom_p_.z())`.
+  - Added `solver_max_iterations: 6000`, `solver_time_limit: 0.025`, `R_u: 0.1`, `mpc_sim_failure_brake: true`, and `mpc_sim_rejoin_gain: 2.0` to `our-IPC/config/param.yaml` (and `solver_max_iterations`/`solver_time_limit`/`R_u: 0.1` to `our-IPC/config/param_real.yaml`).
+- **Result**: Eliminated OSQP stalls and coast-away drift across low-altitude and multi-goal `map_rc.launch` CTBR runs.

@@ -989,9 +989,14 @@ void PlannerClass::TimerCallback(const ros::TimerEvent &)
         // horizontal velocity. Keep the original mission goal and ask A* for
         // a fresh path while decelerating, rather than replaying stale jerk.
         const ros::Time now=ros::Time::now();
+        const auto bounds=mpc_->MotionBounds();
+        const Eigen::Vector3d a_low=bounds.a_min.cwiseMax(Eigen::Vector3d(-3.0,-3.0,-3.0));
+        const Eigen::Vector3d a_upp=bounds.a_max.cwiseMin(Eigen::Vector3d(3.0,3.0,2.5));
+        const Eigen::Vector3d u_low=bounds.j_min.cwiseMax(Eigen::Vector3d::Constant(-10.0));
+        const Eigen::Vector3d u_upp=bounds.j_max.cwiseMin(Eigen::Vector3d::Constant(10.0));
         if(!sim_braking_) {
-            sim_brake_acc_=mpc_->X_0_.tail<3>();
-            sim_brake_z_=odom_p_.z();
+            sim_brake_acc_=mpc_->X_0_.tail<3>().cwiseMax(a_low).cwiseMin(a_upp);
+            sim_brake_z_=std::max(0.5,odom_p_.z());
             sim_brake_at_=now-ros::Duration(dt_);
             sim_braking_=true;
         }
@@ -1000,9 +1005,9 @@ void PlannerClass::TimerCallback(const ros::TimerEvent &)
         if(sim_rejoin_gain_>0 && nav_flag_ && ref_p_.allFinite())
             target.head<2>()+=sim_rejoin_gain_*(ref_p_-odom_p_).head<2>();
         target.z()=2.0*(sim_brake_z_-odom_p_.z())-1.6*odom_v_.z();
-        target=target.cwiseMax(Eigen::Vector3d::Constant(-.6)).cwiseMin(Eigen::Vector3d::Constant(.6));
-        const Eigen::Vector3d change=(target-sim_brake_acc_).cwiseMax(Eigen::Vector3d::Constant(-1.2*brake_dt))
-                                                                .cwiseMin(Eigen::Vector3d::Constant(1.2*brake_dt));
+        target=target.cwiseMax(a_low).cwiseMin(a_upp);
+        const Eigen::Vector3d change=(target-sim_brake_acc_).cwiseMax(u_low*brake_dt)
+                                                                .cwiseMin(u_upp*brake_dt);
         sim_brake_acc_+=change;
         sim_brake_at_=now;
         u_optimal=change/brake_dt;
